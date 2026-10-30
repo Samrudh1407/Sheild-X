@@ -1213,6 +1213,285 @@
             font-size: 13px;
             border-radius: 4px;
         }
+    
+        /* ===================================================================== */
+        /* PHISHGUARD 2.0: AI AGENT, THREAT DOSSIER & LEARNING MODALS            */
+        /* ===================================================================== */
+        .agent-actions-ribbon {
+            display: flex;
+            gap: 12px;
+            margin-top: 18px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn-agent-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s var(--slow-3d);
+            letter-spacing: 0.5px;
+            background: #090814;
+            border: 1.5px solid var(--sovereign-purple);
+            color: var(--text-main);
+        }
+
+        .btn-agent-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 18px rgba(157, 78, 221, 0.4);
+        }
+
+        .btn-investigate {
+            border-color: var(--mana-cyan);
+            color: var(--mana-cyan);
+        }
+        .btn-investigate:hover {
+            background: rgba(0, 229, 255, 0.12);
+            box-shadow: 0 4px 18px rgba(0, 229, 255, 0.35);
+        }
+
+        .btn-report {
+            border-color: var(--sovereign-bright);
+            color: var(--sovereign-bright);
+        }
+        .btn-report:hover {
+            background: rgba(199, 125, 255, 0.14);
+        }
+
+        .btn-pdf {
+            border-color: var(--sev-safe);
+            color: var(--sev-safe);
+        }
+        .btn-pdf:hover {
+            background: rgba(0, 245, 155, 0.12);
+            box-shadow: 0 4px 18px rgba(0, 245, 155, 0.3);
+        }
+
+        /* Modals */
+        .cyber-modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(3, 3, 7, 0.88);
+            backdrop-filter: blur(12px);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .cyber-modal-overlay.active {
+            display: flex;
+        }
+
+        .cyber-modal {
+            background: #080711;
+            border: 1.5px solid var(--sovereign-purple);
+            box-shadow: 0 0 35px rgba(157, 78, 221, 0.4);
+            border-radius: 10px;
+            width: 100%;
+            max-width: 950px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: modalPop 0.25s ease-out;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.96) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: #0d0a1c;
+            border-bottom: 1.5px solid rgba(157, 78, 221, 0.3);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--sovereign-bright);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 22px;
+            cursor: pointer;
+            line-height: 1;
+            padding: 4px 10px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .modal-close-btn:hover {
+            color: #ff2a54;
+            background: rgba(255, 42, 84, 0.15);
+        }
+
+        .modal-body {
+            padding: 20px 24px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .chat-box {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-height: 220px;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+
+        .chat-bubble {
+            padding: 14px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            line-height: 1.55;
+            max-width: 88%;
+        }
+
+        .chat-bubble.user {
+            background: #1a0f30;
+            border: 1px solid var(--sovereign-purple);
+            color: #f5f3ff;
+            align-self: flex-end;
+        }
+
+        .chat-bubble.agent {
+            background: #0c101c;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            color: #e2e8f0;
+            align-self: flex-start;
+        }
+
+        .chat-bubble.agent h3 {
+            color: var(--mana-cyan);
+            font-size: 14px;
+            margin: 10px 0 4px 0;
+        }
+        .chat-bubble.agent h3:first-child { margin-top: 0; }
+
+        .prompt-chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 14px 0 10px 0;
+        }
+
+        .prompt-chip {
+            background: #0f0a20;
+            border: 1px solid rgba(157, 78, 221, 0.4);
+            color: #c77dff;
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .prompt-chip:hover {
+            background: var(--purple-dim);
+            border-color: var(--sovereign-bright);
+            color: #fff;
+        }
+
+        .chat-input-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .chat-input {
+            flex: 1;
+            background: #05040a;
+            border: 1.5px solid rgba(157, 78, 221, 0.4);
+            color: #fff;
+            padding: 11px 16px;
+            border-radius: 6px;
+            font-size: 13.5px;
+            outline: none;
+        }
+        .chat-input:focus {
+            border-color: var(--mana-cyan);
+            box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+        }
+
+        .chat-send-btn {
+            background: linear-gradient(135deg, var(--sovereign-deep), var(--sovereign-purple));
+            border: none;
+            color: #fff;
+            padding: 11px 22px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 13.5px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .chat-send-btn:hover {
+            opacity: 0.9;
+        }
+        .chat-send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .dossier-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .dossier-metric-card {
+            background: #0c0919;
+            border: 1px solid rgba(157, 78, 221, 0.25);
+            padding: 12px 14px;
+            border-radius: 6px;
+        }
+        .dossier-metric-val {
+            font-size: 17px;
+            font-weight: 800;
+            margin-top: 4px;
+        }
+        .timeline-step {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 12px;
+            background: #070913;
+            border: 1px solid rgba(0, 229, 255, 0.2);
+            padding: 14px;
+            border-radius: 6px;
+        }
+        .step-badge {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--sovereign-purple);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
     </style>
 </head>
 
@@ -1235,6 +1514,7 @@
             <a href="#threat-mechanics">02. Threat Mechanics</a>
             <a href="#risk-analyzer-section">03. Risk Probability Analyzer</a>
             <a href="#email-section">04. Email Detector</a>
+            <a href="javascript:void(0)" onclick="openLearningHub()" style="color: var(--mana-cyan); border: 1.5px solid var(--mana-cyan); background: rgba(0, 229, 255, 0.08); text-shadow: 0 0 8px rgba(0,229,255,0.4);">⚡ 05. AI Learning Hub</a>
         </div>
         <div class="engine-pill">
             <span class="pulse-dot"></span>
@@ -1363,6 +1643,19 @@
                     </div>
                     <div id="feature-grid" class="feature-grid"></div>
                 </div>
+                <!-- AI Agent & Threat Intelligence Actions Bar -->
+                <div class="agent-actions-ribbon">
+                    <button type="button" class="btn-agent-action btn-investigate" onclick="launchUrlInvestigator()">
+                        <span>⚡</span> Investigate with AI Agent
+                    </button>
+                    <button type="button" class="btn-agent-action btn-report" onclick="launchUrlReport()">
+                        <span>📄</span> Generate Threat Dossier
+                    </button>
+                    <button type="button" class="btn-agent-action btn-pdf" onclick="downloadUrlPdf()">
+                        <span>⬇️</span> Download PDF Report
+                    </button>
+                </div>
+
             </div>
         </section>
 
@@ -1715,6 +2008,19 @@
                     </div>
                     <div id="email-links-list"></div>
                 </div>
+                <!-- Email AI Agent & Threat Intelligence Actions Bar -->
+                <div class="agent-actions-ribbon">
+                    <button type="button" class="btn-agent-action btn-investigate" onclick="launchEmailInvestigator()">
+                        <span>⚡</span> Investigate with AI Agent
+                    </button>
+                    <button type="button" class="btn-agent-action btn-report" onclick="launchEmailReport()">
+                        <span>📄</span> Generate Threat Dossier
+                    </button>
+                    <button type="button" class="btn-agent-action btn-pdf" onclick="downloadEmailPdf()">
+                        <span>⬇️</span> Download PDF Report
+                    </button>
+                </div>
+
             </div>
 
             <!-- Upstream Email Telemetry Connectors -->
@@ -1980,6 +2286,7 @@
             e.preventDefault();
             const url = document.getElementById('url-input').value.trim();
             const btn = document.getElementById('url-btn');
+            currentUrlScanData = data;
             const panel = document.getElementById('url-result-panel');
             const errBox = document.getElementById('url-error');
 
@@ -2072,6 +2379,7 @@
             const subject = document.getElementById('email-subject').value.trim();
             const body = document.getElementById('email-body').value.trim();
             const btn = document.getElementById('email-btn');
+            currentEmailScanData = data;
             const panel = document.getElementById('email-result-panel');
             const errBox = document.getElementById('email-error');
 
@@ -2258,6 +2566,102 @@
             icon.textContent = hidden ? '[ COLLAPSE 30-VECTOR MATRIX ▲ ]' : '[ EXPAND 30-VECTOR MATRIX ▼ ]';
         }
     </script>
+
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: AI CYBERSECURITY INVESTIGATOR AGENT MODAL                    -->
+    <!-- ===================================================================== -->
+    <div id="investigator-modal" class="cyber-modal-overlay">
+        <div class="cyber-modal">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <span style="color: var(--mana-cyan);">⚡</span>
+                    PHISHGUARD AI // CYBERSECURITY THREAT INVESTIGATOR
+                    <span id="investigator-ai-badge" style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: rgba(0,229,255,0.15); color: var(--mana-cyan); border: 1px solid var(--mana-cyan); margin-left: 8px;">Ollama Qwen 2.5 3B</span>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeInvestigatorModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                    Target Under Investigation: <strong id="investigator-target-label" style="color: var(--text-main);">None</strong>
+                </div>
+                <div id="investigator-chat-box" class="chat-box">
+                    <!-- Initial AI Investigation & Follow-up dialogue rendered here -->
+                </div>
+                <div class="prompt-chips">
+                    <span style="font-size: 12px; color: var(--text-muted); align-self: center;">Suggested Questions:</span>
+                    <button type="button" class="prompt-chip" onclick="quickAskInvestigator('Why was this target flagged with this verdict?')">Why was this flagged?</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskInvestigator('Is it safe to visit this domain in an isolated sandbox?')">Safe in sandbox?</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskInvestigator('What immediate containment actions should SOC take?')">SOC Playbook</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskInvestigator('Explain the SHAP feature attribution signals for this scan.')">Explain SHAP Features</button>
+                </div>
+                <div class="chat-input-bar">
+                    <input type="text" id="investigator-input" class="chat-input" placeholder="Ask the PhishGuard AI Investigator a follow-up question..." onkeydown="if(event.key==='Enter') sendInvestigatorChat()">
+                    <button type="button" id="investigator-send-btn" class="chat-send-btn" onclick="sendInvestigatorChat()">Send Inquiry</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: EXPLAINABLE THREAT INTELLIGENCE REPORT DOSSIER MODAL         -->
+    <!-- ===================================================================== -->
+    <div id="report-modal" class="cyber-modal-overlay">
+        <div class="cyber-modal" style="max-width: 980px;">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <span style="color: var(--sovereign-bright);">📄</span>
+                    EXPLAINABLE THREAT INTELLIGENCE DOSSIER
+                    <span id="report-id-badge" style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: rgba(199,125,255,0.15); color: var(--sovereign-bright); border: 1px solid var(--sovereign-bright); margin-left: 8px;">PG-RPT</span>
+                </div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button type="button" class="btn-agent-action btn-pdf" style="padding: 6px 14px; font-size: 12px;" onclick="downloadActivePdfReport()">
+                        ⬇️ Download PDF
+                    </button>
+                    <button type="button" class="modal-close-btn" onclick="closeReportModal()">✕</button>
+                </div>
+            </div>
+            <div class="modal-body" id="report-body-content">
+                <!-- Dynamically populated report dossier -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: CYBERSECURITY LEARNING HUB                                   -->
+    <!-- ===================================================================== -->
+    <div id="learning-modal" class="cyber-modal-overlay">
+        <div class="cyber-modal">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <span style="color: var(--mana-cyan);">🎓</span>
+                    PHISHGUARD AI // CYBERSECURITY LEARNING &amp; MENTOR HUB
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeLearningModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+                    Ask anything about phishing defense, email authentication (SPF/DKIM/DMARC), 2FA bypass prevention, or cybersecurity best practices.
+                </div>
+                <div id="learning-chat-box" class="chat-box">
+                    <div class="chat-bubble agent">
+                        <strong style="color: var(--mana-cyan);">PhishGuard Cybersecurity Mentor:</strong><br/>
+                        Welcome to the Cybersecurity Learning Hub! I can help you understand how attackers craft phishing campaigns, how email authentication shields your domain, or what defense-in-depth measures secure your accounts. What would you like to explore?
+                    </div>
+                </div>
+                <div class="prompt-chips">
+                    <button type="button" class="prompt-chip" onclick="quickAskLearning('What is spear phishing and how does it differ from mass phishing?')">What is Spear Phishing?</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskLearning('Explain SPF, DKIM, and DMARC with examples.')">Explain SPF, DKIM &amp; DMARC</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskLearning('What is a Punycode homograph attack and how to detect it?')">Punycode Homograph Attacks</button>
+                    <button type="button" class="prompt-chip" onclick="quickAskLearning('How do attackers bypass 2FA and how does FIDO2 protect us?')">2FA Bypass &amp; FIDO2</button>
+                </div>
+                <div class="chat-input-bar">
+                    <input type="text" id="learning-input" class="chat-input" placeholder="Ask about cybersecurity concepts, protocols, or attack vectors..." onkeydown="if(event.key==='Enter') sendLearningChat()">
+                    <button type="button" id="learning-send-btn" class="chat-send-btn" onclick="sendLearningChat()">Ask Mentor</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 </body>
 

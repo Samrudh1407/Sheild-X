@@ -28,6 +28,16 @@ def build_url_explanation_prompt(scan_result: dict) -> str:
     flags_text = "\n".join(f"  - {str(f)[:200]}" for f in risk_flags[:10]) if risk_flags else "  None detected"
     safe_text  = "\n".join(f"  - {str(f)[:200]}" for f in safe_flags[:5])  if safe_flags  else "  None"
 
+    # SHAP Feature Attribution grounding
+    shap_data = scan_result.get("shap_explanation", {})
+    shap_text = ""
+    if shap_data and shap_data.get("top_phishing_factors"):
+        top_phish = [f"{f['human_name']} (contributed +{int(f['shap_value']*100)}% to phishing risk)" for f in shap_data['top_phishing_factors'][:3]]
+        shap_text += f"\nTOP SHAP CONTRIBUTORS (Model Attribution):\n" + "\n".join(f"  - {p}" for p in top_phish)
+    if shap_data and shap_data.get("top_safe_factors"):
+        top_s = [f"{f['human_name']} (contributed {int(f['shap_value']*100)}% towards safety)" for f in shap_data['top_safe_factors'][:3]]
+        shap_text += f"\nSAFE SIGNALS ATTRIBUTION:\n" + "\n".join(f"  - {s}" for s in top_s)
+
     return f"""A URL was scanned by PhishGuard AI. Explain the results to a non-technical user.
 
 === VERIFIED SCAN DATA (only use facts listed here) ===
@@ -35,6 +45,7 @@ URL analyzed: {target}
 ML Verdict:   {verdict}
 Risk Score:   {risk_score}% (0=safe, 100=dangerous)
 Confidence:   {confidence}%
+{shap_text}
 
 RISK INDICATORS FOUND:
 {flags_text}

@@ -10,6 +10,7 @@ Responsibilities:
 """
 
 from .ollama_client import check_ollama_available, generate_explanation, get_ollama_status
+from .shap_engine import explain_prediction
 from .prompts import (
     SYSTEM_PROMPT,
     build_url_explanation_prompt,
@@ -21,18 +22,25 @@ from .prompts import (
 def explain_scan_result(scan_result: dict) -> dict:
     """
     Given a scan result dict from scan_url() or analyze_email_content(),
-    add an AI explanation field and return an enriched copy.
+    add SHAP explainability and an AI explanation field and return an enriched copy.
 
     The original verdict, risk_score, confidence, and risk_flags are NEVER modified.
     """
     mode   = scan_result.get("mode", "url")
     result = dict(scan_result)  # shallow copy — preserve all original fields
 
-    # Build appropriate prompt based on scan mode
+    # Compute SHAP explanation if feature vector is available
+    if "extracted_features" in scan_result and isinstance(scan_result["extracted_features"], dict):
+        try:
+            result["shap_explanation"] = explain_prediction(scan_result["extracted_features"])
+        except Exception as e:
+            result["shap_explanation"] = {"error": str(e), "all_features": []}
+
+    # Build appropriate prompt based on scan mode (includes SHAP data if present)
     if mode == "email":
-        prompt = build_email_explanation_prompt(scan_result)
+        prompt = build_email_explanation_prompt(result)
     else:
-        prompt = build_url_explanation_prompt(scan_result)
+        prompt = build_url_explanation_prompt(result)
 
     # Attempt local Ollama inference
     ollama_available, active_model = check_ollama_available()

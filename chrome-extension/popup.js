@@ -450,6 +450,25 @@ function renderResult(container, data) {
     if (aiDisc) aiBox.appendChild(disc);
     container.appendChild(aiBox);
   }
+
+  // Action row: Open Full AI Dashboard & Threat Intelligence Dossier
+  const actionRow = document.createElement('div');
+  actionRow.style.cssText = 'display:flex; gap:8px; margin-top:12px;';
+  
+  const openDashBtn = document.createElement('button');
+  openDashBtn.type = 'button';
+  openDashBtn.style.cssText = 'width:100%; padding:8px 12px; font-size:11px; font-weight:700; background:#0c0919; border:1.5px solid #9d4edd; border-radius:4px; color:#c77dff; cursor:pointer; transition:all 0.2s;';
+  setText(openDashBtn, '⚡ Open Full AI Command Center & Dossier');
+  openDashBtn.addEventListener('click', () => {
+    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+      chrome.tabs.create({ url: `${BACKEND}/` });
+    } else {
+      window.open(`${BACKEND}/`, '_blank');
+    }
+  });
+
+  actionRow.appendChild(openDashBtn);
+  container.appendChild(actionRow);
 }
 
 // ══════════════════════════════════════════════════════════════
