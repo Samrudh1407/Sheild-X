@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard AI</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+<!-- ── Backend Offline Banner ── -->
+<div id="offline-banner" class="offline-banner hidden">
+  ⚠ Flask backend offline — run: python app.py
+</div>
+
+<!-- ── Header ── -->
+<header class="pg-header">
+  <div class="header-left">
+    <svg class="shield-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2L3 6v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V6l-9-4z"
+            fill="#9d4edd" opacity="0.25"/>
+      <path d="M12 2L3 6v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V6l-9-4z"
+            stroke="#c77dff" stroke-width="1.5" fill="none"/>
+      <path d="M9 12l2 2 4-4"
+            stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <div class="brand-name">PhishGuard <span class="brand-ai">AI</span></div>
+      <div class="brand-sub">Cyber Threat Intelligence</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-cluster" title="Backend / AI status">
+      <div class="status-dot" id="backend-dot"></div>
+      <div class="status-dot" id="ai-dot"></div>
+    </div>
+    <span class="version-badge">v1.0</span>
+  </div>
+</header>
+
+<!-- ── Tab Navigation ── -->
+<nav class="tab-nav">
+  <button class="tab-btn active" data-tab="url-tab">🔍 URL Scan</button>
+  <button class="tab-btn"        data-tab="email-tab">📧 Email</button>
+  <button class="tab-btn"        data-tab="learn-tab">🎓 Learn</button>
+</nav>
+
+<!-- ════════════════════════════════════ -->
+<!--  TAB 1 — URL SCANNER               -->
+<!-- ════════════════════════════════════ -->
+<div class="tab-panel active" id="url-tab">
+
+  <!-- Current page card -->
+  <div class="current-tab-box" id="current-tab-box">
+    <div class="ctb-label">ACTIVE PAGE</div>
+    <div class="ctb-host" id="ctb-host">Detecting…</div>
+    <button class="btn-scan-tab" id="btn-scan-tab" disabled>Scan This Page</button>
+  </div>
+
+  <!-- Manual URL -->
+  <div class="input-section">
+    <label class="field-label" for="url-input">Or paste any URL</label>
+    <div class="input-row">
+      <input type="text" id="url-input" class="pg-input"
+             placeholder="https://example.com"
+             autocomplete="off" spellcheck="false">
+      <button class="btn-primary" id="btn-scan-url">Scan</button>
+    </div>
+    <div class="input-hint error-text hidden" id="url-error"></div>
+  </div>
+
+  <div class="result-area hidden" id="url-result-area">
+    <div id="url-result-card"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════ -->
+<!--  TAB 2 — EMAIL ANALYZER            -->
+<!-- ════════════════════════════════════ -->
+<div class="tab-panel hidden" id="email-tab">
+  <div class="input-section">
+
+    <label class="field-label" for="email-sender">Sender Address</label>
+    <input type="text" id="email-sender" class="pg-input"
+           placeholder="suspicious@example.com" autocomplete="off">
+
+    <label class="field-label mt8" for="email-subject">Subject Line</label>
+    <input type="text" id="email-subject" class="pg-input"
+           placeholder="Urgent: Your account is locked">
+
+    <label class="field-label mt8" for="email-body">Email Body</label>
+    <textarea id="email-body" class="pg-textarea"
+              placeholder="Paste the full email body here, including any links…"></textarea>
+
+    <button class="btn-primary full-width mt8" id="btn-scan-email">
+      🔍 Analyze Email
+    </button>
+    <div class="input-hint error-text hidden" id="email-error"></div>
+  </div>
+
+  <div class="result-area hidden" id="email-result-area">
+    <div id="email-result-card"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════ -->
+<!--  TAB 3 — LEARN                     -->
+<!-- ════════════════════════════════════ -->
+<div class="tab-panel hidden" id="learn-tab">
+  <div class="learn-intro">
+    Your personal cybersecurity briefing — learn how attackers operate.
+  </div>
+  <div class="learn-grid">
+
+    <div class="learn-card">
+      <div class="learn-icon">🎣</div>
+      <div class="learn-title">Phishing</div>
+      <div class="learn-body">Mass emails pretending to be trusted companies to steal passwords. Look for urgency, generic greetings ("Dear Customer"), and sender domains that don't match the brand.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🎯</div>
+      <div class="learn-title">Spear Phishing</div>
+      <div class="learn-body">Targeted attacks using your name, role, or recent activity. Harder to detect because the email appears personalized and credible. Always verify requests via a second channel.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🔤</div>
+      <div class="learn-title">Typosquatting</div>
+      <div class="learn-body">Domains that look like real ones: paypa<strong>1</strong>.com, g<strong>00</strong>gle.com. One changed character can fool an inattentive user. Always inspect the full domain before clicking.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🪞</div>
+      <div class="learn-title">Domain Spoofing</div>
+      <div class="learn-body">Attackers register domains embedding a brand name: paypal-secure-login.xyz. The brand name is present, but the root domain is malicious. Check the root domain, not just keywords.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🔑</div>
+      <div class="learn-title">Credential Theft</div>
+      <div class="learn-body">Fake login pages that look pixel-perfect. Always check the URL bar before entering any password. HTTPS (the padlock) does <em>not</em> guarantee a site is legitimate.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">↩️</div>
+      <div class="learn-title">Malicious Redirects</div>
+      <div class="learn-body">Links that appear safe but bounce through redirect chains to malicious sites. URL shorteners and open-redirect vulnerabilities are common delivery methods.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🔒</div>
+      <div class="learn-title">HTTPS Myth</div>
+      <div class="learn-body">HTTPS only encrypts your connection. It does <em>not</em> mean the site is safe or legitimate. Phishing kits routinely obtain free HTTPS certificates from Let's Encrypt.</div>
+    </div>
+
+    <div class="learn-card">
+      <div class="learn-icon">🧠</div>
+      <div class="learn-title">Social Engineering</div>
+      <div class="learn-body">Psychological manipulation using fear, urgency, or authority. "Your account closes in 24 hours" is designed to make you act before you think. Pause — then verify.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Loading Overlay ── -->
+<div class="loading-overlay hidden" id="loading-overlay">
+  <div class="loading-box">
+    <div class="scan-spinner"></div>
+    <div class="loading-label" id="loading-text">Scanning…</div>
+    <div class="loading-sub">ML model + AI analysis running locally</div>
+  </div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
