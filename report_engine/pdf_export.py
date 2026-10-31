@@ -134,7 +134,7 @@ def export_threat_report_pdf(report_data: Dict[str, Any]) -> bytes:
     # =========================================================================
     header_content = [
         [
-            Paragraph("<b>PHISHGUARD AI 2.0</b><br/><font size=10 color='#0284c7'>EXPLAINABLE THREAT INTELLIGENCE DOSSIER</font>", title_style),
+            Paragraph("<b>SHEILD-X</b><br/><font size=10 color='#0284c7'>EXPLAINABLE THREAT INTELLIGENCE DOSSIER</font>", title_style),
             Paragraph(f"<para align=right><b>REPORT ID:</b> {report_id}<br/><b>GENERATED:</b> {gen_time}<br/><b>CLASSIFICATION:</b> TLP:CLEAR</para>", subtitle_style)
         ]
     ]
@@ -172,6 +172,26 @@ def export_threat_report_pdf(report_data: Dict[str, Any]) -> bytes:
     ]))
     story.append(target_summary_table)
     story.append(Spacer(1, 6))
+
+    # Optional QR Quishing Box
+    qr_meta = report_data.get("qr_metadata")
+    if qr_meta:
+        qr_p = qr_meta.get("qr_payload", "")
+        qr_t = qr_meta.get("payload_type", "Unknown")
+        qr_box_data = [[
+            Paragraph(f"<b>QUISHING ANALYSIS (QR CODE):</b> Decoded Type: <font color='#0284c7'><b>{qr_t}</b></font> &bull; Payload: <font color='#334155'><code>{qr_p[:120]}</code></font>", body_style)
+        ]]
+        qr_table = Table(qr_box_data, colWidths=[7.5 * inch])
+        qr_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#f8fafc")),
+            ('BOX', (0, 0), (-1, -1), 1, colors.HexColor("#0284c7")),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        story.append(qr_table)
+        story.append(Spacer(1, 6))
 
     # =========================================================================
     # EXECUTIVE SUMMARY
@@ -372,7 +392,7 @@ def export_threat_report_pdf(report_data: Dict[str, Any]) -> bytes:
     disclaimer = report_data.get("disclaimer", "")
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#cbd5e1"), spaceBefore=4, spaceAfter=4))
     story.append(Paragraph(
-        f"PhishGuard AI 2.0 &bull; BCA Final-Year Project &bull; {disclaimer}",
+        f"Sheild-X Platform &bull; BCA Final-Year Project &bull; {disclaimer}",
         disclaimer_style
     ))
 

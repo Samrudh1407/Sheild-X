@@ -83,8 +83,44 @@ async function fetchWithTimeout(url, options, ms) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// STATUS CHECKS
+// STATUS CHECKS & REAL-TIME PROTECTION
 // ══════════════════════════════════════════════════════════════
+
+let _isBackendOnline = false;
+
+function updateProtectionUI(enabled, backendOnline) {
+  const indicator = document.getElementById('psc-indicator');
+  const subtitle  = document.getElementById('psc-subtitle');
+  if (!indicator || !subtitle) return;
+
+  if (!backendOnline) {
+    indicator.className = 'psc-indicator offline';
+    subtitle.textContent = 'Backend Offline — Pre-flight protection paused';
+  } else if (enabled) {
+    indicator.className = 'psc-indicator active';
+    subtitle.textContent = 'Active — Pre-flight interceptor ON';
+  } else {
+    indicator.className = 'psc-indicator paused';
+    subtitle.textContent = 'Paused — Navigation protection disabled';
+  }
+}
+
+function initRealtimeProtectionToggle() {
+  const toggle = document.getElementById('realtime-toggle');
+  if (!toggle) return;
+
+  chrome.storage.local.get({ realtimeProtectionEnabled: true }, (stored) => {
+    toggle.checked = stored.realtimeProtectionEnabled;
+    updateProtectionUI(stored.realtimeProtectionEnabled, _isBackendOnline);
+  });
+
+  toggle.addEventListener('change', () => {
+    const enabled = toggle.checked;
+    chrome.storage.local.set({ realtimeProtectionEnabled: enabled }, () => {
+      updateProtectionUI(enabled, _isBackendOnline);
+    });
+  });
+}
 
 async function checkBackendStatus() {
   const backendDot  = document.getElementById('backend-dot');
@@ -94,8 +130,13 @@ async function checkBackendStatus() {
   try {
     const res = await fetchWithTimeout(`${BACKEND}/api/status`, { method: 'GET' }, 3000);
     if (res.ok) {
+      _isBackendOnline = true;
       backendDot.className = 'status-dot online';
       hide(offlineBanner);
+
+      chrome.storage.local.get({ realtimeProtectionEnabled: true }, (stored) => {
+        updateProtectionUI(stored.realtimeProtectionEnabled, true);
+      });
 
       // Check AI status separately
       try {
@@ -113,9 +154,14 @@ async function checkBackendStatus() {
       throw new Error('Backend returned non-OK');
     }
   } catch {
+    _isBackendOnline = false;
     backendDot.className = 'status-dot offline';
     aiDot.className      = 'status-dot offline';
     show(offlineBanner);
+
+    chrome.storage.local.get({ realtimeProtectionEnabled: true }, (stored) => {
+      updateProtectionUI(stored.realtimeProtectionEnabled, false);
+    });
   }
 }
 
@@ -496,6 +542,7 @@ function initTabs() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initTabs();
+  initRealtimeProtectionToggle();
   checkBackendStatus();
   loadActiveTab();
 

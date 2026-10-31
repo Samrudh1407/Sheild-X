@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sheild-X // Dangerous Website Blocked</title>
+  <style>
+    :root {
+      --bg: #040308;
+      --card-bg: #0b0914;
+      --border-red: #ff2a54;
+      --accent-red: #ef4444;
+      --accent-purple: #9d4edd;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background: radial-gradient(circle at 50% 20%, #1a0812 0%, var(--bg) 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .warning-chassis {
+      background: var(--card-bg);
+      border: 2px solid var(--border-red);
+      box-shadow: 0 0 50px rgba(255, 42, 84, 0.35);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 680px;
+      padding: 36px 40px;
+      animation: pop 0.25s ease-out;
+    }
+    @keyframes pop {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .header-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid rgba(255, 42, 84, 0.25);
+      padding-bottom: 18px;
+    }
+    .shield-icon {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--border-red);
+      text-transform: uppercase;
+    }
+    .main-heading {
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      margin-top: 2px;
+    }
+    .url-callout {
+      background: #06040b;
+      border: 1px solid #231d33;
+      border-left: 4px solid var(--border-red);
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 18px 0;
+      word-break: break-all;
+    }
+    .url-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 4px;
+    }
+    .target-url {
+      font-size: 14px;
+      font-family: monospace;
+      color: #fca5a5;
+    }
+    .metrics-row {
+      display: flex;
+      gap: 16px;
+      margin: 18px 0;
+    }
+    .metric-badge {
+      flex: 1;
+      background: #110d1f;
+      border: 1px solid rgba(157, 78, 221, 0.3);
+      padding: 10px 14px;
+      border-radius: 6px;
+    }
+    .metric-name {
+      font-size: 11px;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .metric-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--border-red);
+      margin-top: 4px;
+    }
+    .indicators-box {
+      margin: 18px 0;
+    }
+    .indicators-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .indicators-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .indicators-list li {
+      font-size: 13px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .indicators-list li::before {
+      content: "⚠";
+      color: var(--border-red);
+      font-size: 12px;
+    }
+    .expl-text {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin: 16px 0 24px 0;
+    }
+    .actions-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .btn-safety {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: none;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .btn-safety:hover {
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+      transform: translateY(-1px);
+    }
+    .btn-proceed {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #94a3b8;
+      font-size: 12.5px;
+      padding: 10px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-proceed:hover {
+      color: var(--border-red);
+      border-color: var(--border-red);
+      background: rgba(255, 42, 84, 0.08);
+    }
+    .btn-investigate {
+      margin-left: auto;
+      background: transparent;
+      border: 1px solid var(--accent-purple);
+      color: #c77dff;
+      font-size: 12.5px;
+      padding: 10px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-investigate:hover {
+      background: rgba(157, 78, 221, 0.15);
+    }
+    .footer-note {
+      margin-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 12px;
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="warning-chassis">
+    <div class="header-group">
+      <svg class="shield-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L3 6v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V6l-9-4z" fill="#ff2a54" fill-opacity="0.2" stroke="#ff2a54" stroke-width="2"/>
+        <path d="M12 8v5m0 3h.01" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="brand-title">SHEILD-X // REAL-TIME BROWSER PROTECTION</div>
+        <h1 class="main-heading">Phishing Website Blocked</h1>
+      </div>
+    </div>
+
+    <div class="url-callout">
+      <div class="url-label">Intercepted Destination</div>
+      <div class="target-url" id="target-url">Loading…</div>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-badge">
+        <div class="metric-name">ML Detection Verdict</div>
+        <div class="metric-val" id="metric-verdict">Phishing Detected</div>
+      </div>
+      <div class="metric-badge">
+        <div class="metric-name">Threat Probability</div>
+        <div class="metric-val" id="metric-score">--% Risk</div>
+      </div>
+      <div class="metric-badge">
+        <div class="metric-name">Security Engine</div>
+        <div class="metric-val" style="color: #c77dff; font-size: 13px; margin-top: 6px;">Random Forest ML</div>
+      </div>
+    </div>
+
+    <div class="indicators-box">
+      <div class="indicators-title">Detected Threat Indicators</div>
+      <ul class="indicators-list" id="indicators-list">
+        <li>Analyzing destination indicators…</li>
+      </ul>
+    </div>
+
+    <div class="expl-text">
+      This destination exhibited severe structural anomalies consistent with credential theft, brand spoofing, or deceptive redirection. Visiting this page could compromise your passwords, personal identity, or sensitive corporate access.
+    </div>
+
+    <div class="actions-row">
+      <button type="button" class="btn-safety" id="btn-safety">
+        🛡 Return to Safety (Recommended)
+      </button>
+      <button type="button" class="btn-proceed" id="btn-proceed">
+        Proceed Anyway (Unsafe)
+      </button>
+      <button type="button" class="btn-investigate" id="btn-investigate">
+        ⚡ Investigate in Sheild-X
+      </button>
+    </div>
+
+    <div class="footer-note">
+      <span>Sheild-X Platform &bull; Local Random Forest &amp; Qwen AI</span>
+      <span>TLP:CLEAR &bull; Pre-Navigation Interceptor</span>
+    </div>
+  </div>
+
+  <script src="warning.js"></script>
+</body>
+</html>

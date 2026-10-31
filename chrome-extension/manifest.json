@@ -1,10 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "PhishGuard AI",
-  "version": "1.0.0",
-  "description": "AI-powered phishing detection. Scan URLs and emails using your local ML model and Ollama AI — no cloud, no tracking.",
-  "permissions": ["activeTab", "scripting"],
-  "host_permissions": ["http://127.0.0.1:5000/*"],
+  "name": "Sheild-X: AI Phishing & Browser Protection",
+  "version": "2.0.0",
+  "description": "Sheild-X real-time browser protection, phishing detection, and quishing defense powered by local ML & Qwen AI.",
+  "permissions": [
+    "webNavigation",
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:5000/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
@@ -12,7 +19,7 @@
       "48":  "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "PhishGuard AI"
+    "default_title": "Sheild-X Protection"
   },
   "background": {
     "service_worker": "background.js"

@@ -43,7 +43,7 @@ class TestReportGenerator(unittest.TestCase):
 
     def test_report_structure_phishing(self):
         rpt = generate_threat_report(self.sample_phish)
-        self.assertIn("PG-RPT-", rpt["report_id"])
+        self.assertTrue(rpt["report_id"].startswith(("SX-RPT-", "PG-RPT-")))
         self.assertEqual(rpt["model_metadata"]["severity"], "CRITICAL")
         self.assertEqual(rpt["model_metadata"]["risk_score"], 85)
         self.assertIn("paypal", rpt["executive_summary"].lower())

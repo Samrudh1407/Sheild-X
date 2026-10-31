@@ -1,5 +1,5 @@
 """
-PhishGuard AI 2.0 — Threat Intelligence Report Generator
+Sheild-X — Threat Intelligence Report Generator
 Compiles comprehensive structured threat dossiers integrating Random Forest ML,
 SHAP mathematical attribution, heuristic flags, and attack chain modeling.
 """
@@ -15,25 +15,27 @@ from ai_engine.shap_engine import explain_prediction
 def generate_threat_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
     """
     Generate an explainable threat intelligence report dictionary from any scan result.
+    Supports URLs, Emails, QR Codes (Quishing), and Browser Protection warnings.
     """
     target = (
         scan_result.get("target")
         or scan_result.get("url")
         or scan_result.get("subject")
+        or scan_result.get("decoded_payload")
         or "Unknown Target"
     )
-    mode = scan_result.get("mode", "url")
+    mode = str(scan_result.get("mode", "url")).lower()
     verdict = scan_result.get("verdict", "Unknown")
     
     try:
-        risk_score = int(scan_result.get("risk_score", 0))
+        risk_score = int(float(scan_result.get("risk_score", 0)))
     except (ValueError, TypeError):
         risk_score = 0
     risk_score = max(0, min(100, risk_score))
 
     confidence = scan_result.get("confidence", 0.95)
     if isinstance(confidence, (int, float)):
-        conf_pct = round(float(confidence) * 100, 1)
+        conf_pct = round(float(confidence) * 100, 1) if float(confidence) <= 1.0 else round(float(confidence), 1)
     else:
         conf_pct = 95.0
 
@@ -76,25 +78,49 @@ def generate_threat_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(risk_flags, str):
         risk_flags = [risk_flags]
 
+    # QR Metadata
+    qr_payload = scan_result.get("decoded_payload") or scan_result.get("qr_payload") or ""
+    qr_type = scan_result.get("payload_type", "URL" if scan_result.get("is_url") else ("Text" if qr_payload else "N/A"))
+
     # Executive Summary construction
-    is_threat = (verdict.lower() == "phishing") or (risk_score >= 50)
+    is_threat = (verdict.lower().startswith("phishing")) or (risk_score >= 50)
     now_dt = datetime.datetime.now(datetime.timezone.utc)
     date_str = now_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
-    report_id = f"PG-RPT-{now_dt.strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
+    report_id = f"SX-RPT-{now_dt.strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
 
-    if is_threat:
+    if mode == "qr":
+        if is_threat:
+            exec_summary = (
+                f"Quishing (QR Code Phishing) analysis decoded destination '{target}' (Type: {qr_type}). "
+                f"Evaluation by the Sheild-X Random Forest classifier identified malicious markers with a "
+                f"risk score of {risk_score}/100 ({severity} severity). Immediate containment is advised."
+            )
+        else:
+            exec_summary = (
+                f"QR Code inspection decoded payload '{target}' (Type: {qr_type}). "
+                f"The Sheild-X inspection engine verified no deceptive redirection or malicious indicators, "
+                f"concluding with a safe score of {risk_score}/100 ({severity} severity)."
+            )
+    elif mode == "browser_warning":
         exec_summary = (
-            f"Automated threat inspection of '{target}' identified significant malicious signals, "
-            f"resulting in a machine learning verdict of {verdict.upper()} with an elevated risk score "
-            f"of {risk_score}/100 ({severity} severity). Analysis confirmed {len(risk_flags)} rule anomalies "
-            f"and high model sensitivity across structural URL indicators. Immediate defensive containment is advised."
+            f"Sheild-X Real-Time Browser Protection proactively intercepted an outbound navigation to '{target}'. "
+            f"Pre-flight ML evaluation assigned a risk score of {risk_score}/100 ({severity} severity) based on "
+            f"{len(risk_flags)} anomalous security indicators. The user was alerted before page interaction."
         )
     else:
-        exec_summary = (
-            f"Inspection of '{target}' concluded with a verdict of {verdict.upper()} and a risk score "
-            f"of {risk_score}/100 ({severity} severity). Evaluated attributes align with standard legitimate "
-            f"web architecture without observed deceptive redirection or structural anomalies."
-        )
+        if is_threat:
+            exec_summary = (
+                f"Automated threat inspection of '{target}' identified significant malicious signals, "
+                f"resulting in a machine learning verdict of {verdict.upper()} with an elevated risk score "
+                f"of {risk_score}/100 ({severity} severity). Analysis confirmed {len(risk_flags)} rule anomalies "
+                f"and high model sensitivity across structural URL indicators. Immediate defensive containment is advised."
+            )
+        else:
+            exec_summary = (
+                f"Inspection of '{target}' concluded with a verdict of {verdict.upper()} and a risk score "
+                f"of {risk_score}/100 ({severity} severity). Evaluated attributes align with standard legitimate "
+                f"architecture without observed deceptive redirection or structural anomalies."
+            )
 
     # Hypothetical Attack Sequence modeling
     attack_sequence = _build_attack_sequence(target, mode, is_threat, risk_flags, risk_score)
@@ -104,9 +130,15 @@ def generate_threat_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
 
     return {
         "report_id": report_id,
+        "platform": "Sheild-X",
         "generated_at": date_str,
         "target": target,
         "mode": mode.upper(),
+        "qr_metadata": {
+            "qr_payload": qr_payload,
+            "payload_type": qr_type,
+            "is_url": scan_result.get("is_url", mode != "qr" or bool(qr_payload and qr_payload.startswith("http")))
+        } if (mode == "qr" or qr_payload) else None,
         "model_metadata": {
             "model_name": "Random Forest Ensemble (30 UCI Phishing Features)",
             "verdict": verdict,
@@ -125,7 +157,7 @@ def generate_threat_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         "hypothetical_attack_sequence": attack_sequence,
         "recommendations": recs,
         "disclaimer": (
-            "PhishGuard AI Threat Dossier is generated using machine learning classification, "
+            "Sheild-X Threat Dossier is generated using machine learning classification, "
             "SHAP TreeExplainer attributions, and heuristic rules. Intended for educational "
             "and defensive triage purposes."
         )
@@ -140,16 +172,85 @@ def _build_attack_sequence(
     risk_score: int
 ) -> List[Dict[str, str]]:
     """Synthesize a 4-stage hypothetical attack lifecycle sequence."""
+    flag_summary = ", ".join(flags[:2]) if flags else "deceptive link format"
+
+    if mode == "qr":
+        if is_threat:
+            return [
+                {
+                    "stage_number": "1",
+                    "stage_name": "Physical / Digital QR Placement (Quishing Lure)",
+                    "technique": "Phishing via QR Code (MITRE ATT&CK T1566.002)",
+                    "description": (
+                        "Adversary distributes a malicious QR code via deceptive physical signage, invoice email, "
+                        "or parking meter sticker to bypass traditional email gateway filters."
+                    )
+                },
+                {
+                    "stage_number": "2",
+                    "stage_name": "Optical Capture & Out-of-Band Redirect",
+                    "technique": "Evading Perimeter Controls (T1027)",
+                    "description": (
+                        f"Victim scans the code with a personal smartphone. Traffic is redirected ({flag_summary}), "
+                        "bypassing corporate endpoint security agents and egress proxies."
+                    )
+                },
+                {
+                    "stage_number": "3",
+                    "stage_name": "Mobile Credential Harvesting",
+                    "technique": "Adversary-in-the-Middle (T1556)",
+                    "description": (
+                        f"The mobile browser opens a deceptive clone at {target}, soliciting SSO login credentials, "
+                        "corporate MFA tokens, or payment card details."
+                    )
+                },
+                {
+                    "stage_number": "4",
+                    "stage_name": "Unauthorized Account Access",
+                    "technique": "Exfiltration & Account Takeover (T1041)",
+                    "description": (
+                        "Captured credentials allow the attacker to compromise corporate email or cloud accounts, "
+                        "establishing persistent unauthorized access."
+                    )
+                }
+            ]
+        else:
+            return [
+                {
+                    "stage_number": "1",
+                    "stage_name": "QR Code Scanning",
+                    "technique": "Legitimate Optical Encoding",
+                    "description": f"User scans clean QR code containing verified destination ({target})."
+                },
+                {
+                    "stage_number": "2",
+                    "stage_name": "Payload Resolution",
+                    "technique": "Direct Navigation",
+                    "description": "Standard URI resolution without deceptive redirection or intermediary exploit chains."
+                },
+                {
+                    "stage_number": "3",
+                    "stage_name": "Resource Access",
+                    "technique": "Authentic Service Interaction",
+                    "description": "Destination resolves cleanly without credential phishing or malicious payload staging."
+                },
+                {
+                    "stage_number": "4",
+                    "stage_name": "Safe Session Termination",
+                    "technique": "Normal User Operation",
+                    "description": "Session completes normally. Standard mobile browser hygiene maintained."
+                }
+            ]
+
     if is_threat:
-        flag_summary = ", ".join(flags[:2]) if flags else "deceptive link format"
         return [
             {
                 "stage_number": "1",
                 "stage_name": "Initial Delivery & Social Engineering Lure",
                 "technique": "Phishing (MITRE ATT&CK T1566)",
                 "description": (
-                    f"Adversary distributes target ({target}) via deceptive email, SMS, or QR code lure, "
-                    "crafting urgent psychological pressure (account suspension, prize, invoice) to induce user click."
+                    f"Adversary distributes target ({target}) via deceptive email, SMS, or deceptive hyperlink, "
+                    "crafting urgent psychological pressure (account suspension, invoice) to induce user click."
                 )
             },
             {
@@ -158,7 +259,7 @@ def _build_attack_sequence(
                 "technique": "Obfuscated Files or Information (T1027)",
                 "description": (
                     f"Traffic navigates through deceptive routing ({flag_summary}). "
-                    "Techniques like URL shortening, punycode lookalikes, or abnormal path slashes evade legacy signature filters."
+                    "Techniques like URL shortening, punycode lookalikes, or abnormal path slashes evade legacy filters."
                 )
             },
             {
@@ -212,12 +313,16 @@ def _build_attack_sequence(
 def _build_recommendations(is_threat: bool, mode: str, target: str) -> Dict[str, List[str]]:
     """Synthesize categorized defensive recommendations."""
     if is_threat:
+        user_actions = [
+            f"Immediately close any open tabs or windows connected to '{target}'.",
+            "Do NOT enter credentials, personal details, or two-factor authorization codes.",
+            "If passwords or details were already submitted, immediately change credentials from a known secure device."
+        ]
+        if mode == "qr":
+            user_actions.insert(0, "Do NOT scan or trust physical QR codes affixed over original signage (potential QR sticker tampering).")
+
         return {
-            "immediate_user_actions": [
-                f"Immediately close any open tabs or windows connected to '{target}'.",
-                "Do NOT enter credentials, personal details, or two-factor authorization codes.",
-                "If passwords or details were already submitted, immediately change credentials from a known secure device."
-            ],
+            "immediate_user_actions": user_actions,
             "soc_and_admin_actions": [
                 f"Block domain destination '{target}' across enterprise firewall, DNS sinkholes, and Secure Web Gateways (SWG).",
                 "Query SIEM logs for historical proxy connections to identify other potentially impacted endpoints.",

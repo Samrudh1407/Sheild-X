@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PHISHING DETECTOR // Cyber Threat Intelligence & Telemetry</title>
+    <title>SHEILD-X // AI-Powered Cybersecurity & Threat Protection Platform</title>
     <style>
         :root {
             /* Solo Leveling Sovereign Bright Purple & Void Black Palette */
@@ -77,7 +77,7 @@
 
         /* Fixed Cyber Watermark Background */
         body::before {
-            content: "PHISHING DETECTOR";
+            content: "SHEILD-X";
             position: fixed;
             top: 50%;
             left: 50%;
@@ -1492,6 +1492,23 @@
             flex-shrink: 0;
         }
 
+    
+        /* QR Code Quishing Chassis Styles */
+        .qr-upload-area {
+            border: 2px dashed rgba(157, 78, 221, 0.45);
+            border-radius: 8px;
+            background: #06050d;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s var(--slow-3d);
+        }
+        .qr-upload-area:hover, .qr-upload-area.drag-over {
+            border-color: var(--mana-cyan);
+            background: rgba(0, 229, 255, 0.05);
+            box-shadow: 0 0 25px rgba(0, 229, 255, 0.2);
+        }
+
     </style>
 </head>
 
@@ -1507,14 +1524,15 @@
                 <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
                 <path d="M12 8v4m0 4h.01" stroke="#00e5ff" />
             </svg>
-            PHISHING DETECTOR // SOC
+            SHEILD-X // SOC COMMAND CENTER
         </div>
         <div class="nav-links">
             <a href="#url-section">01. URL Scanner</a>
             <a href="#threat-mechanics">02. Threat Mechanics</a>
             <a href="#risk-analyzer-section">03. Risk Probability Analyzer</a>
             <a href="#email-section">04. Email Detector</a>
-            <a href="javascript:void(0)" onclick="openLearningHub()" style="color: var(--mana-cyan); border: 1.5px solid var(--mana-cyan); background: rgba(0, 229, 255, 0.08); text-shadow: 0 0 8px rgba(0,229,255,0.4);">⚡ 05. AI Learning Hub</a>
+            <a href="#qr-section" style="color: var(--sovereign-bright); border: 1px solid rgba(199,125,255,0.4); background: rgba(157,78,221,0.08);">05. QR Quishing</a>
+            <a href="javascript:void(0)" onclick="openLearningHub()" style="color: var(--mana-cyan); border: 1.5px solid var(--mana-cyan); background: rgba(0, 229, 255, 0.08); text-shadow: 0 0 8px rgba(0,229,255,0.4);">⚡ 06. AI Learning Hub</a>
         </div>
         <div class="engine-pill">
             <span class="pulse-dot"></span>
@@ -2162,6 +2180,122 @@
             </div>
         </section>
 
+        <!-- THICK BRIGHT PURPLE & BLACK SOLO LEVELING DIVIDER -->
+        <div class="purple-divider reveal-3d"></div>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 05: QR CODE PHISHING DETECTOR (QUISHING DEFENSE)             -->
+        <!-- ===================================================================== -->
+        <section id="qr-section" class="scanner-chassis reveal-3d">
+            <div class="scanner-header">
+                <div class="scanner-title-group">
+                    <h2>05. QR Code Phishing Detector (Quishing Defense)</h2>
+                    <p>Upload any optical QR code image to decode its payload, classify destination type (Web URL, Email, Phone, Wi-Fi, Text), and inspect links with the Sheild-X Random Forest ML classifier.</p>
+                </div>
+                <div class="badge-row">
+                    <span class="ctrl-tag">OPENCV + PILLOW ENGINE</span>
+                    <span class="ctrl-tag">PAYLOAD TYPE AUTO-DETECT</span>
+                    <span class="ctrl-tag">SAFE DECODE SANDBOX</span>
+                </div>
+            </div>
+
+            <div class="scanner-body">
+                <!-- Dropzone / File input -->
+                <div class="qr-upload-area" id="qr-dropzone">
+                    <input type="file" id="qr-file-input" accept="image/png, image/jpeg, image/jpg, image/webp" style="display: none;">
+                    <div id="qr-upload-prompt" onclick="document.getElementById('qr-file-input').click()">
+                        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="1.8">
+                            <rect x="3" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1"/>
+                            <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        </svg>
+                        <div style="font-size: 14px; font-weight: 700; margin-top: 10px; color: var(--text-main);">Click to Select or Drag &amp; Drop QR Code Image</div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Supports PNG, JPEG, WEBP (Max 10 MB) &bull; Never auto-opens destinations</div>
+                    </div>
+
+                    <!-- Image Preview Container -->
+                    <div id="qr-preview-container" style="display: none; padding: 10px;">
+                        <img id="qr-preview-img" src="" alt="QR Preview" style="max-height: 200px; max-width: 100%; border-radius: 8px; border: 1.5px solid var(--sovereign-purple); box-shadow: 0 0 20px rgba(157,78,221,0.35);">
+                        <div id="qr-file-details" style="font-size: 12px; color: var(--mana-cyan); margin-top: 8px; font-weight: 700;"></div>
+                        <div style="margin-top: 12px; display: flex; gap: 10px; justify-content: center;">
+                            <button type="button" class="btn-scan" id="btn-scan-qr" style="padding: 9px 24px; font-size: 13px;" onclick="executeQrScan()">Scan &amp; Decode QR Code</button>
+                            <button type="button" class="btn-agent-action" style="padding: 9px 16px; font-size: 13px;" onclick="resetQrUpload()">Choose Different Image</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Presets for fast demonstration -->
+                <div style="display: flex; gap: 8px; margin-top: 14px; align-items: center; flex-wrap: wrap;">
+                    <span style="font-size: 12px; color: var(--text-muted);">Quick Test Presets:</span>
+                    <button type="button" class="prompt-chip" onclick="generateAndLoadSampleQr('http://paypal-security-update.xyz/login', 'Phishing Lure URL')">Generate Phishing URL QR</button>
+                    <button type="button" class="prompt-chip" onclick="generateAndLoadSampleQr('https://www.google.com', 'Legitimate URL')">Generate Clean URL QR</button>
+                    <button type="button" class="prompt-chip" onclick="generateAndLoadSampleQr('Conference Room B Meeting at 4:00 PM', 'Plain Text Note')">Generate Plain Text QR</button>
+                    <button type="button" class="prompt-chip" onclick="generateAndLoadSampleQr('WIFI:S:Guest_Secure;T:WPA;P:SheildX2026;;', 'Wi-Fi Credentials')">Generate Wi-Fi Config QR</button>
+                </div>
+
+                <div id="qr-error" class="error-box" style="display: none; margin-top: 14px;"></div>
+
+                <!-- QR Result Panel -->
+                <div id="qr-result-panel" class="result-panel" style="display: none; margin-top: 20px;">
+                    <div id="qr-micro-telemetry" class="micro-telemetry"></div>
+
+                    <div id="qr-verdict-banner" class="verdict-banner safe">
+                        <div>
+                            <div id="qr-verdict-title" class="verdict-title">Clean QR Code</div>
+                            <div id="qr-payload-type-badge" style="font-size: 11.5px; color: var(--mana-cyan); margin-top: 4px; font-weight: 700;">Type: Web URL Destination</div>
+                        </div>
+                        <div class="score-box">
+                            <div id="qr-confidence" class="score-num">98.5%</div>
+                            <div class="score-label">Confidence</div>
+                        </div>
+                    </div>
+
+                    <!-- Decoded Payload Box -->
+                    <div style="background: #06040b; border: 1px solid rgba(157,78,221,0.3); border-left: 4px solid var(--mana-cyan); padding: 14px 18px; border-radius: 6px; margin: 16px 0;">
+                        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px;">Decoded Raw Payload Content</div>
+                        <div id="qr-decoded-text" style="font-family: monospace; font-size: 13.5px; color: #f5f3ff; margin-top: 6px; word-break: break-all;"></div>
+                    </div>
+
+                    <!-- Risk Meter -->
+                    <div class="meter-container" id="qr-meter-container">
+                        <div class="meter-header">
+                            <span>Quishing Phishing Probability Index</span>
+                            <strong id="qr-risk-text">0%</strong>
+                        </div>
+                        <div class="meter-track">
+                            <div id="qr-risk-fill" class="meter-fill"></div>
+                        </div>
+                    </div>
+
+                    <!-- Flags Grid -->
+                    <div class="flags-grid">
+                        <div class="flag-card risk">
+                            <h3>[!] Triggered Quishing / URL Threat Vectors</h3>
+                            <ul id="qr-risk-list" class="flag-list"></ul>
+                        </div>
+                        <div class="flag-card safe">
+                            <h3>[+] Verified Payload &amp; Trust Signals</h3>
+                            <ul id="qr-safe-list" class="flag-list"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Action Ribbon -->
+                    <div class="agent-actions-ribbon">
+                        <button type="button" class="btn-agent-action btn-investigate" onclick="launchQrInvestigator()">
+                            <span>⚡</span> Investigate with AI Agent
+                        </button>
+                        <button type="button" class="btn-agent-action btn-report" onclick="launchQrReport()">
+                            <span>📄</span> Generate Threat Dossier
+                        </button>
+                        <button type="button" class="btn-agent-action btn-pdf" onclick="downloadQrPdf()">
+                            <span>⬇️</span> Download PDF Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
     </div>
 
     <script>
@@ -2576,7 +2710,7 @@
             <div class="modal-header">
                 <div class="modal-title">
                     <span style="color: var(--mana-cyan);">⚡</span>
-                    PHISHGUARD AI // CYBERSECURITY THREAT INVESTIGATOR
+                    SHEILD-X // CYBERSECURITY THREAT INVESTIGATOR
                     <span id="investigator-ai-badge" style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: rgba(0,229,255,0.15); color: var(--mana-cyan); border: 1px solid var(--mana-cyan); margin-left: 8px;">Ollama Qwen 2.5 3B</span>
                 </div>
                 <button type="button" class="modal-close-btn" onclick="closeInvestigatorModal()">✕</button>
@@ -2596,7 +2730,7 @@
                     <button type="button" class="prompt-chip" onclick="quickAskInvestigator('Explain the SHAP feature attribution signals for this scan.')">Explain SHAP Features</button>
                 </div>
                 <div class="chat-input-bar">
-                    <input type="text" id="investigator-input" class="chat-input" placeholder="Ask the PhishGuard AI Investigator a follow-up question..." onkeydown="if(event.key==='Enter') sendInvestigatorChat()">
+                    <input type="text" id="investigator-input" class="chat-input" placeholder="Ask the Sheild-X AI Investigator a follow-up question..." onkeydown="if(event.key==='Enter') sendInvestigatorChat()">
                     <button type="button" id="investigator-send-btn" class="chat-send-btn" onclick="sendInvestigatorChat()">Send Inquiry</button>
                 </div>
             </div>
@@ -2635,7 +2769,7 @@
             <div class="modal-header">
                 <div class="modal-title">
                     <span style="color: var(--mana-cyan);">🎓</span>
-                    PHISHGUARD AI // CYBERSECURITY LEARNING &amp; MENTOR HUB
+                    SHEILD-X // CYBERSECURITY LEARNING &amp; MENTOR HUB
                 </div>
                 <button type="button" class="modal-close-btn" onclick="closeLearningModal()">✕</button>
             </div>
@@ -2645,7 +2779,7 @@
                 </div>
                 <div id="learning-chat-box" class="chat-box">
                     <div class="chat-bubble agent">
-                        <strong style="color: var(--mana-cyan);">PhishGuard Cybersecurity Mentor:</strong><br/>
+                        <strong style="color: var(--mana-cyan);">Sheild-X Cybersecurity Mentor:</strong><br/>
                         Welcome to the Cybersecurity Learning Hub! I can help you understand how attackers craft phishing campaigns, how email authentication shields your domain, or what defense-in-depth measures secure your accounts. What would you like to explore?
                     </div>
                 </div>

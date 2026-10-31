@@ -1,11 +1,12 @@
 """
-PhishGuard AI 2.0 — Enterprise-Grade Cybersecurity Backend (app.py)
+Sheild-X — AI-Powered Phishing Detection & Cybersecurity Protection Platform (app.py)
 Serves the Cyber Command Center Dashboard + Manifest V3 Chrome Extension.
 
 Architecture & Security:
   - Multi-Vector Scanning: URLs, Emails (Raw / EML files), QR Codes (Quishing)
+  - Real-Time Browser Protection: Ultra-fast pre-navigation interceptor
   - Dual AI Engine: Random Forest ML + SHAP Explainability + Local Ollama Qwen LLM
-  - Domain Intelligence: RDAP (Domain Age), Authoritative DNS, SSL/TLS, VirusTotal/SafeBrowsing
+  - Domain Intelligence: RDAP (Domain Age), Authoritative DNS, SSL/TLS, Threat Reputation
   - Security Telemetry: SQLite persistence, Analytics Engine, Audit History & CSV export
   - Model Governance: User Feedback review queue & controlled held-out retraining evaluation
   - Hardened Defense: Strict SSRF filter, DNS rebinding guard, Rate Limiting, CORS, Secure Headers
@@ -86,7 +87,7 @@ except Exception as _model_err:
     MODEL_LOADED    = False
     model = feature_names = model_name = None
     metrics_summary = {}
-    print(f"[PhishGuard] WARNING: Could not load phishing_model.pkl — {_model_err}")
+    print(f"[Sheild-X] WARNING: Could not load phishing_model.pkl — {_model_err}")
 
 
 # ==============================================================================
@@ -267,8 +268,9 @@ def api_status():
         "model":       model_name or "unavailable",
         "model_ready": MODEL_LOADED,
         "version":     "2.0.0",
-        "product":     "PhishGuard AI 2.0",
-        "features":    ["url", "email", "qr", "shap", "rdap", "dns", "ssl", "feedback", "investigator", "threat_report"]
+        "product":     "Sheild-X",
+        "name":        "Sheild-X",
+        "features":    ["url", "email", "qr", "shap", "rdap", "dns", "ssl", "feedback", "investigator", "threat_report", "browser_protection"]
     })
 
 
@@ -497,11 +499,12 @@ def handle_qr_scan():
     if not image_bytes:
         return jsonify({"error": "Please provide an image file or image_base64 string."}), 400
 
-    ok, decoded_text, msg = decode_qr_image_bytes(image_bytes)
+    ok, decoded_text, msg, payload_info = decode_qr_image_bytes(image_bytes)
     if not ok:
         return jsonify({
             "qr_status": "decode_failed",
             "message": msg,
+            "error": msg,
             "verdict": "QR Decode Failed",
             "is_safe": False,
             "risk_score": 0.0
@@ -515,7 +518,9 @@ def handle_qr_scan():
             return jsonify({
                 "qr_status": "decoded",
                 "decoded_text": decoded_text,
+                "decoded_payload": decoded_text,
                 "is_url": True,
+                "payload_type": "Blocked URL Scheme",
                 "error": ssrf_reason,
                 "is_safe": False,
                 "verdict": "Scan Blocked (Security Policy)",
@@ -532,6 +537,10 @@ def handle_qr_scan():
         url_result["qr_status"] = "decoded"
         url_result["decoded_payload"] = decoded_text
         url_result["is_url"] = True
+        url_result["payload_type"] = payload_info.get("type_label", "Web URL Destination")
+        url_result["payload_category"] = "url"
+        url_result["dimensions"] = payload_info.get("dimensions")
+        url_result["engine"] = payload_info.get("engine")
 
         try:
             rec = record_scan(
@@ -556,19 +565,47 @@ def handle_qr_scan():
 
         return jsonify(url_result)
     else:
-        # Decoded text is not a URL
+        # Decoded text is not a URL (plain text, phone, email, wifi, etc.)
+        type_lbl = payload_info.get("type_label", "Plain Text")
+        type_cat = payload_info.get("type", "plain_text")
+        safety_note = payload_info.get("safety_note", "No web URL found. Verify instructions independently.")
+
         return jsonify({
             "mode": "qr",
             "qr_status": "decoded",
             "decoded_payload": decoded_text,
+            "target": decoded_text,
             "is_url": False,
             "is_safe": True,
-            "verdict": "Plain Text QR (No Web URL Detected)",
+            "payload_type": type_lbl,
+            "payload_category": type_cat,
+            "verdict": f"Valid {type_lbl} (No Web URL Detected)",
             "risk_score": 5.0,
+            "confidence": 99.0,
             "risk_flags": [],
-            "safe_flags": ["No actionable web URL destination found in QR code"],
-            "ai_explanation": "This QR code contains plain text rather than a web URL. Exercise caution before acting on instructions."
+            "safe_flags": [
+                f"Decoded {type_lbl} format",
+                "No deceptive web URL redirection found in QR payload"
+            ],
+            "ai_explanation": safety_note,
+            "dimensions": payload_info.get("dimensions"),
+            "engine": payload_info.get("engine")
         })
+
+
+@app.route("/api/sample-qr", methods=["GET"])
+def handle_sample_qr():
+    """Generates an in-memory test QR code image for demonstration."""
+    text = request.args.get("text", "https://example.com")[:500]
+    try:
+        import qrcode
+        import io
+        img = qrcode.make(text)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return Response(buf.getvalue(), mimetype="image/png")
+    except Exception as e:
+        return jsonify({"error": f"Failed to generate QR: {e}"}), 500
 
 
 # ==============================================================================
@@ -957,5 +994,5 @@ def server_error(e):
 if __name__ == "__main__":
     debug_mode = os.environ.get("PHISHGUARD_DEBUG", "0") == "1"
     port = int(os.environ.get("PHISHGUARD_PORT", "5000"))
-    print(f"[PhishGuard AI 2.0] Starting on http://127.0.0.1:{port}  debug={debug_mode}")
+    print(f"[Sheild-X] Starting on http://127.0.0.1:{port}  debug={debug_mode}")
     app.run(host="127.0.0.1", port=port, debug=debug_mode, use_reloader=False)

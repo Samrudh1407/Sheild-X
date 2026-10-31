@@ -37,7 +37,7 @@ if __name__ == "__main__":
     wait_for_server(port)
 
     webview.create_window(
-        title="PHISHING DETECTOR // Cyber Threat Intelligence & Telemetry",
+        title="SHEILD-X // AI-Powered Cybersecurity & Threat Protection Platform",
         url=f"http://127.0.0.1:{port}",
         width=1220,
         height=840,
