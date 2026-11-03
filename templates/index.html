@@ -7,25 +7,49 @@
     <title>SHEILD-X // AI-Powered Cybersecurity & Threat Protection Platform</title>
     <style>
         :root {
-            /* Solo Leveling Sovereign Bright Purple & Void Black Palette */
-            --void-black: #030307;
-            --abyss-card: #080711;
-            --abyss-inner: #05040a;
-            --sovereign-purple: #9d4edd;
-            --sovereign-bright: #c77dff;
-            --sovereign-deep: #5a189a;
-            --purple-glow: rgba(157, 78, 221, 0.45);
-            --purple-dim: rgba(157, 78, 221, 0.14);
-            --mana-cyan: #00e5ff;
+            /* Sheild-X Enterprise Modern Theme (Requested Palette) */
+            --bg-main: #0B1020;
+            --bg-surface: #141C2F;
+            --bg-surface-elevated: #1A243B;
+            --bg-inner: #0E1526;
+            --bg-card: #141C2F;
+            
+            --accent-cyan: #22D3EE;
+            --accent-cyan-bright: #67E8F9;
+            --accent-cyan-dim: rgba(34, 211, 238, 0.12);
+            --accent-cyan-glow: rgba(34, 211, 238, 0.28);
+            
+            --accent-violet: #8B5CF6;
+            --accent-violet-bright: #A78BFA;
+            --accent-violet-deep: #6D28D9;
+            --accent-violet-dim: rgba(139, 92, 246, 0.14);
+            --accent-violet-glow: rgba(139, 92, 246, 0.3);
+            
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --text-dim: #64748B;
+            
+            --sev-critical: #F43F5E;
+            --sev-danger: #F43F5E;
+            --sev-high: #FB7185;
+            --sev-medium: #F59E0B;
+            --sev-warning: #F59E0B;
+            --sev-safe: #10B981;
+            
+            --border-subtle: rgba(148, 163, 184, 0.14);
+            --border-accent: rgba(34, 211, 238, 0.35);
 
-            /* Severity & Status Accents */
-            --sev-critical: #ff2a54;
-            --sev-high: #ff7b00;
-            --sev-medium: #ffb703;
-            --sev-safe: #00f59b;
+            /* Backward compatibility aliases */
+            --void-black: #0B1020;
+            --abyss-card: #141C2F;
+            --abyss-inner: #0E1526;
+            --sovereign-purple: #8B5CF6;
+            --sovereign-bright: #A78BFA;
+            --sovereign-deep: #6D28D9;
+            --purple-glow: rgba(139, 92, 246, 0.3);
+            --purple-dim: rgba(139, 92, 246, 0.14);
+            --mana-cyan: #22D3EE;
 
-            --text-main: #f5f3ff;
-            --text-muted: #9ca3af;
             --slow-3d: cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -1509,7 +1533,300 @@
             box-shadow: 0 0 25px rgba(0, 229, 255, 0.2);
         }
 
-    </style>
+    
+        /* ==================================================================== */
+        /* UNIVERSAL INTERACTIVE BUTTON & ACCESSIBILITY STATES                  */
+        /* ==================================================================== */
+        button, .btn-scan, .btn-agent-action, .prompt-chip, .modal-close-btn, .chat-send-btn, .preset-btn {
+            position: relative;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: inherit;
+        }
+
+        button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+            outline: 2px solid var(--accent-cyan) !important;
+            outline-offset: 3px !important;
+            box-shadow: 0 0 14px var(--accent-cyan-glow) !important;
+        }
+
+        button:active:not(:disabled), .btn-scan:active:not(:disabled), .btn-agent-action:active:not(:disabled), .prompt-chip:active:not(:disabled), .preset-btn:active:not(:disabled) {
+            transform: translateY(1px) scale(0.985);
+        }
+
+        button:disabled, .btn-scan:disabled, .btn-agent-action:disabled, .chat-send-btn:disabled {
+            opacity: 0.55 !important;
+            cursor: not-allowed !important;
+            pointer-events: none !important;
+            filter: grayscale(0.25);
+            box-shadow: none !important;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+            border-top-color: var(--accent-cyan);
+            animation: spinRing 0.75s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        .pulse-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--sev-safe);
+            box-shadow: 0 0 8px var(--sev-safe);
+            animation: pulseGlow 2s infinite ease-in-out;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
+        }
+
+        /* Scan Buttons */
+        .btn-scan {
+            width: 100%;
+            background: linear-gradient(135deg, #6D28D9 0%, #8B5CF6 50%, #22D3EE 100%);
+            color: #FFFFFF;
+            border: 1px solid rgba(34, 211, 238, 0.45);
+            border-radius: 8px;
+            padding: 15px 24px;
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.35);
+        }
+
+        .btn-scan:hover:not(:disabled) {
+            filter: brightness(1.12);
+            transform: translateY(-1.5px);
+            box-shadow: 0 6px 28px rgba(34, 211, 238, 0.42);
+            border-color: var(--accent-cyan);
+        }
+
+        /* Preset Buttons */
+        .preset-btn {
+            background: var(--bg-inner);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: left;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .preset-btn:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(34, 211, 238, 0.08);
+            color: var(--accent-cyan);
+            transform: translateY(-1px);
+        }
+
+        /* Prompt Chips */
+        .prompt-chip {
+            background: var(--bg-inner);
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            color: var(--accent-violet-bright);
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 16px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .prompt-chip:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            background: rgba(34, 211, 238, 0.1);
+            transform: translateY(-1px);
+        }
+
+        /* Agent Action Buttons */
+        .agent-actions-ribbon {
+            display: flex;
+            gap: 12px;
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-subtle);
+            flex-wrap: wrap;
+        }
+
+        .btn-agent-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 700;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .btn-investigate {
+            background: rgba(34, 211, 238, 0.1);
+            color: var(--accent-cyan);
+            border-color: rgba(34, 211, 238, 0.4);
+        }
+
+        .btn-investigate:hover:not(:disabled) {
+            background: rgba(34, 211, 238, 0.2);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 16px rgba(34, 211, 238, 0.35);
+            transform: translateY(-1px);
+        }
+
+        .btn-report {
+            background: rgba(139, 92, 246, 0.12);
+            color: var(--accent-violet-bright);
+            border-color: rgba(139, 92, 246, 0.4);
+        }
+
+        .btn-report:hover:not(:disabled) {
+            background: rgba(139, 92, 246, 0.22);
+            border-color: var(--accent-violet-bright);
+            box-shadow: 0 0 16px rgba(139, 92, 246, 0.35);
+            transform: translateY(-1px);
+        }
+
+        .btn-pdf {
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--sev-safe);
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-pdf:hover:not(:disabled) {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: var(--sev-safe);
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+            transform: translateY(-1px);
+        }
+
+        /* Modal Close Button */
+        .modal-close-btn {
+            background: transparent;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: var(--text-muted);
+            font-size: 16px;
+            line-height: 1;
+            padding: 6px 12px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close-btn:hover {
+            color: var(--sev-danger);
+            border-color: var(--sev-danger);
+            background: rgba(244, 63, 94, 0.12);
+        }
+
+        /* Chat Send Button */
+        .chat-send-btn {
+            background: linear-gradient(135deg, var(--accent-violet-deep), var(--accent-violet));
+            border: 1px solid rgba(139, 92, 246, 0.5);
+            color: #fff;
+            padding: 11px 22px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 13.5px;
+            box-shadow: 0 2px 10px rgba(139, 92, 246, 0.3);
+        }
+
+        .chat-send-btn:hover:not(:disabled) {
+            filter: brightness(1.15);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(139, 92, 246, 0.45);
+        }
+
+        /* Body & Layout Background */
+        body {
+            background-color: var(--bg-main);
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.05), transparent 45%),
+                radial-gradient(circle at 100% 50%, rgba(139, 92, 246, 0.04), transparent 40%);
+            color: var(--text-main);
+        }
+
+        .scanner-chassis {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .navbar {
+            background: rgba(11, 16, 32, 0.92);
+            backdrop-filter: blur(14px);
+            border-bottom: 1.5px solid rgba(139, 92, 246, 0.35);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        .nav-links a {
+            transition: all 0.2s ease;
+            border-radius: 6px;
+            padding: 6px 12px;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent-cyan);
+            background: rgba(34, 211, 238, 0.08);
+        }
+
+        /* Modals */
+        .cyber-modal {
+            background: var(--bg-surface);
+            border: 1.5px solid rgba(139, 92, 246, 0.45);
+            box-shadow: 0 16px 64px rgba(0, 0, 0, 0.8), 0 0 32px rgba(139, 92, 246, 0.2);
+            border-radius: 12px;
+        }
+
+        .chat-bubble.agent {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-left: 3px solid var(--accent-cyan);
+            color: var(--text-main);
+        }
+
+        .chat-bubble.user {
+            background: rgba(139, 92, 246, 0.16);
+            border: 1px solid rgba(139, 92, 246, 0.4);
+            border-right: 3px solid var(--accent-violet-bright);
+            color: var(--text-main);
+        }
+
+        .chat-input {
+            background: var(--bg-inner);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .chat-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 12px var(--accent-cyan-glow);
+        }
+</style>
 </head>
 
 <body>
@@ -1534,12 +1851,18 @@
             <a href="#qr-section" style="color: var(--sovereign-bright); border: 1px solid rgba(199,125,255,0.4); background: rgba(157,78,221,0.08);">05. QR Quishing</a>
             <a href="javascript:void(0)" onclick="openLearningHub()" style="color: var(--mana-cyan); border: 1.5px solid var(--mana-cyan); background: rgba(0, 229, 255, 0.08); text-shadow: 0 0 8px rgba(0,229,255,0.4);">⚡ 06. AI Learning Hub</a>
         </div>
-        <div class="engine-pill">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <div class="engine-pill">
             <span class="pulse-dot"></span>
             ENGINE: {{ model_name or 'Random Forest' }}
             {% if metrics and model_name in metrics %}
             ({{ metrics[model_name]['accuracy'] }}% ACC)
             {% endif %}
+        </div>
+            <div class="engine-pill" id="backend-ai-badge" style="border-color: rgba(34,211,238,0.4); color: var(--accent-cyan); background: rgba(34,211,238,0.06);">
+                <span class="pulse-dot" style="background:var(--accent-cyan);"></span>
+                AI ACTIVE (OLLAMA)
+            </div>
         </div>
     </nav>
 
@@ -1662,7 +1985,18 @@
                     <div id="feature-grid" class="feature-grid"></div>
                 </div>
                 <!-- AI Agent & Threat Intelligence Actions Bar -->
-                <div class="agent-actions-ribbon">
+                
+                <!-- Real-Time AI Threat Explanation Box -->
+                <div class="ai-explanation-box" id="url-ai-box" style="margin-top: 18px; padding: 14px 18px; background: rgba(34,211,238,0.05); border: 1px solid rgba(34,211,238,0.25); border-left: 4px solid var(--accent-cyan); border-radius: 8px; display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-size: 11px; font-weight: 800; color: var(--accent-cyan); letter-spacing: 0.8px; text-transform: uppercase;">
+                            ⚡ AI Threat Synthesis // Qwen 2.5 3B Local Intelligence
+                        </span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-family: monospace;">Local LLM Invariance Guaranteed</span>
+                    </div>
+                    <div id="url-ai-text" style="font-size: 13.5px; line-height: 1.6; color: var(--text-main);"></div>
+                </div>
+<div class="agent-actions-ribbon">
                     <button type="button" class="btn-agent-action btn-investigate" onclick="launchUrlInvestigator()">
                         <span>⚡</span> Investigate with AI Agent
                     </button>
@@ -2027,7 +2361,18 @@
                     <div id="email-links-list"></div>
                 </div>
                 <!-- Email AI Agent & Threat Intelligence Actions Bar -->
-                <div class="agent-actions-ribbon">
+                
+                <!-- Real-Time AI Email Threat Explanation Box -->
+                <div class="ai-explanation-box" id="email-ai-box" style="margin-top: 18px; padding: 14px 18px; background: rgba(34,211,238,0.05); border: 1px solid rgba(34,211,238,0.25); border-left: 4px solid var(--accent-cyan); border-radius: 8px; display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-size: 11px; font-weight: 800; color: var(--accent-cyan); letter-spacing: 0.8px; text-transform: uppercase;">
+                            ⚡ AI Email Forensics // Qwen 2.5 3B Local Intelligence
+                        </span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-family: monospace;">Local Heuristic &amp; LLM Evaluation</span>
+                    </div>
+                    <div id="email-ai-text" style="font-size: 13.5px; line-height: 1.6; color: var(--text-main);"></div>
+                </div>
+<div class="agent-actions-ribbon">
                     <button type="button" class="btn-agent-action btn-investigate" onclick="launchEmailInvestigator()">
                         <span>⚡</span> Investigate with AI Agent
                     </button>
@@ -2281,7 +2626,18 @@
                     </div>
 
                     <!-- Action Ribbon -->
-                    <div class="agent-actions-ribbon">
+                    
+                    <!-- Real-Time AI Quishing Explanation Box -->
+                    <div class="ai-explanation-box" id="qr-ai-box" style="margin-top: 18px; padding: 14px 18px; background: rgba(34,211,238,0.05); border: 1px solid rgba(34,211,238,0.25); border-left: 4px solid var(--accent-cyan); border-radius: 8px; display: none;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <span style="font-size: 11px; font-weight: 800; color: var(--accent-cyan); letter-spacing: 0.8px; text-transform: uppercase;">
+                                ⚡ AI Quishing Forensics // Computer Vision + Security Synthesis
+                            </span>
+                            <span style="font-size: 11px; color: var(--text-muted); font-family: monospace;">Optical QR Evaluation</span>
+                        </div>
+                        <div id="qr-ai-text" style="font-size: 13.5px; line-height: 1.6; color: var(--text-main);"></div>
+                    </div>
+<div class="agent-actions-ribbon">
                         <button type="button" class="btn-agent-action btn-investigate" onclick="launchQrInvestigator()">
                             <span>⚡</span> Investigate with AI Agent
                         </button>
@@ -2298,408 +2654,7 @@
 
     </div>
 
-    <script>
-        // 1-Second (1000ms) Deliberate Scanning Delay
-        const waitOneSecond = () => new Promise(resolve => setTimeout(resolve, 1000));
-        let totalScans = 0;
-        let totalThreats = 0;
-        let emailsAnalyzedCount = 0;
-        let totalEmailRiskFlags = 0;
-        let totalEmailLinksTested = 0;
-        let findingsCount = 5;
-
-        // Top Bright Purple Scroll Progress Bar
-        window.addEventListener('scroll', () => {
-            const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
-            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-            const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
-            document.getElementById('scroll-progress').style.width = pct + '%';
-        });
-
-        // 3D Perspective Scroll Reveal Observer
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('in-view');
-                }
-            });
-        }, { threshold: 0.12 });
-
-        document.querySelectorAll('.reveal-3d').forEach(el => observer.observe(el));
-
-        // Micro-Telemetry Helpers
-        function getUrlMicroDetails(rawUrl, elapsedMs) {
-            let norm = rawUrl.trim();
-            if (norm.includes('@') && !norm.includes('://')) {
-                const parts = norm.split('@');
-                return [
-                    { label: 'Input Target', value: 'Email Address' },
-                    { label: 'Sender User', value: parts[0] || 'Unknown' },
-                    { label: 'Sender Domain', value: parts[1] || 'Unknown' },
-                    { label: 'Target Length', value: rawUrl.length + ' chars' },
-                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
-                ];
-            }
-            if (!/^https?:\/\//i.test(norm)) norm = 'http://' + norm;
-            try {
-                const p = new URL(norm);
-                const proto = p.protocol.replace(':', '').toUpperCase();
-                const host = p.hostname || 'Unknown';
-                const port = p.port || (proto === 'HTTPS' ? '443 (TLS)' : '80 (HTTP)');
-                const parts = host.replace(/^www\./i, '').split('.');
-                const subDepth = Math.max(0, parts.length - 2);
-                return [
-                    { label: 'Protocol', value: proto },
-                    { label: 'Host Domain', value: host },
-                    { label: 'Target Port', value: port },
-                    { label: 'URI Length', value: rawUrl.length + ' chars' },
-                    { label: 'Subdomains', value: subDepth + ' level(s)' },
-                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
-                ];
-            } catch {
-                return [
-                    { label: 'URI Length', value: rawUrl.length + ' chars' },
-                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
-                ];
-            }
-        }
-
-        function getEmailMicroDetails(sender, subject, body, linkCount, elapsedMs, targetFromData) {
-            let domain = 'Not Specified';
-            const effSender = sender || targetFromData || '';
-            if (effSender && effSender.includes('@')) {
-                domain = effSender.split('@').pop().replace(/[>\s"']/g, '');
-            } else if (effSender && effSender.includes('.')) {
-                domain = effSender;
-            }
-            const words = `${subject} ${body}`.trim().split(/\s+/).filter(Boolean).length;
-            return [
-                { label: 'Sender Identity', value: effSender || 'Payload Extracted' },
-                { label: 'Sender Domain', value: domain },
-                { label: 'Subject Length', value: (subject ? subject.length : 0) + ' chars' },
-                { label: 'Payload Words', value: words + ' words' },
-                { label: 'Embedded Links', value: linkCount + ' extracted' },
-                { label: 'Scan Latency', value: elapsedMs + ' ms' }
-            ];
-        }
-
-        function loadEmailPreset(type) {
-            const senderInp = document.getElementById('email-sender');
-            const subjInp = document.getElementById('email-subject');
-            const bodyInp = document.getElementById('email-body');
-
-            if (type === 'paypal') {
-                senderInp.value = 'service@paypal-update-center.com';
-                subjInp.value = 'URGENT: Your account has been temporarily locked';
-                bodyInp.value = 'Dear customer, We noticed suspicious sign-in attempts on your PayPal account. Your account has been restricted immediately. Please verify your identity and confirm credentials within 24 hours to restore full access: http://paypal-update-center.com/login';
-            } else if (type === 'geeksquad') {
-                senderInp.value = 'support@geek-squad-renewals.com';
-                subjInp.value = 'Invoice #GS-93821 Auto-Debited $399.00 USD';
-                bodyInp.value = 'Thank you for your business! Your annual Geek Squad Total Tech Support subscription was successfully auto-renewed for $399.00. This charge has been deducted from your bank account. If you did not authorize this payment or wish to cancel, contact our refund department immediately toll free at 1-800-555-0199.';
-            } else if (type === 'gmailspoof') {
-                senderInp.value = '"Bank of America Fraud Alert" <alert9482@gmail.com>';
-                subjInp.value = 'URGENT: Wire transfer of $4,500.00 initiated';
-                bodyInp.value = 'An unauthorized wire transfer was requested from your bank account. If this was not you, please verify your account number and PIN immediately to stop the transaction.';
-            } else if (type === 'fakemail') {
-                senderInp.value = 'user84920@fakemailgenerator.com';
-                subjInp.value = 'Security Verification: Action Required';
-                bodyInp.value = 'Dear customer, We detected an unauthorized login to your account. Click below immediately to verify your identity and confirm your credentials before your account is closed permanently.';
-            } else if (type === 'delivery') {
-                senderInp.value = 'tracking-update@usps-customs-notice.xyz';
-                subjInp.value = 'USPS: Package delivery on hold due to address error';
-                bodyInp.value = 'Your package #US-982104-DE could not be delivered due to an incorrect address. Please update your delivery address and pay the unpaid customs fee of $1.99: http://usps-customs-notice.xyz/track';
-            } else if (type === 'legit') {
-                senderInp.value = 'auto-confirm@amazon.com';
-                subjInp.value = 'Your Amazon.com order #112-9482910 has shipped';
-                bodyInp.value = 'Hello, Your package is on the way! You can track your order status directly inside your Amazon account portal. Thank you for shopping with us.';
-            }
-        }
-
-        // TOP SECTION: Handle Website URL Scan
-        async function handleUrlScan(e) {
-            e.preventDefault();
-            const url = document.getElementById('url-input').value.trim();
-            const btn = document.getElementById('url-btn');
-            currentUrlScanData = data;
-            const panel = document.getElementById('url-result-panel');
-            const errBox = document.getElementById('url-error');
-
-            panel.classList.remove('visible');
-            document.getElementById('url-risk-fill').style.width = '0%';
-            errBox.style.display = 'none';
-
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner"></span> SCANNING 30 URL VECTORS & TLS...';
-            const t0 = performance.now();
-
-            try {
-                const [res] = await Promise.all([
-                    fetch('/scan-url', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ url })
-                    }),
-                    waitOneSecond()
-                ]);
-
-                const elapsed = Math.round(performance.now() - t0);
-                const data = await res.json();
-                if (!res.ok || data.error) {
-                    errBox.textContent = '[ERROR] ' + (data.error || 'Failed to scan URL.');
-                    errBox.style.display = 'block';
-                } else {
-                    renderUrlResults(data, getUrlMicroDetails(url, elapsed), url);
-                }
-            } catch {
-                errBox.textContent = '[NETWORK ERROR] Ensure Flask server is running.';
-                errBox.style.display = 'block';
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Initiate Website URL Threat Scan';
-            }
-        }
-
-        function renderUrlResults(data, micro, rawUrl) {
-            const panel = document.getElementById('url-result-panel');
-            panel.style.display = 'block';
-            requestAnimationFrame(() => panel.classList.add('visible'));
-
-            const tele = document.getElementById('url-micro-telemetry');
-            tele.innerHTML = '';
-            micro.forEach(m => {
-                tele.innerHTML += `<div class="meta-pill"><div class="meta-label">${m.label}</div><div class="meta-value" title="${m.value}">${m.value}</div></div>`;
-            });
-
-            const banner = document.getElementById('url-verdict-banner');
-            banner.className = 'verdict-banner ' + (data.is_safe ? 'safe' : 'danger');
-            document.getElementById('url-verdict-title').textContent = data.verdict;
-            document.getElementById('url-verdict-target').textContent = 'Inspected Target: ' + (data.target || rawUrl);
-            document.getElementById('url-confidence').textContent = data.confidence + '%';
-
-            const risk = data.risk_score || 0;
-            document.getElementById('url-risk-text').textContent = risk + '% PHISHING PROBABILITY';
-            const fill = document.getElementById('url-risk-fill');
-            fill.style.backgroundColor = risk >= 50 ? '#ff2a54' : (risk >= 25 ? '#ffb703' : '#00f59b');
-            setTimeout(() => { fill.style.width = Math.min(100, Math.max(4, risk)) + '%'; }, 80);
-
-            const rList = document.getElementById('url-risk-list');
-            rList.innerHTML = (data.risk_flags && data.risk_flags.length)
-                ? data.risk_flags.map(f => `<li>▸ ${f}</li>`).join('')
-                : '<li>▸ 0 hostile threat vectors detected.</li>';
-
-            const sList = document.getElementById('url-safe-list');
-            sList.innerHTML = (data.safe_flags && data.safe_flags.length)
-                ? data.safe_flags.map(f => `<li>▸ ${f}</li>`).join('')
-                : '<li>▸ No positive trust signals verified.</li>';
-
-            const grid = document.getElementById('feature-grid');
-            grid.innerHTML = '';
-            if (data.extracted_features) {
-                Object.entries(data.extracted_features).forEach(([k, v]) => {
-                    grid.innerHTML += `<div class="feature-chip"><span>${k}</span><span class="val-${v}">${v}</span></div>`;
-                });
-            }
-
-            const primaryFinding = (data.risk_flags && data.risk_flags[0])
-                ? data.risk_flags[0]
-                : 'Verified Clean Target Structure & Identity';
-            prependFindingRow(primaryFinding, rawUrl, risk, data.is_safe);
-        }
-
-        // BOTTOM SECTION: Handle Email Scan
-        async function handleEmailScan(e) {
-            e.preventDefault();
-            const sender = document.getElementById('email-sender').value.trim();
-            const subject = document.getElementById('email-subject').value.trim();
-            const body = document.getElementById('email-body').value.trim();
-            const btn = document.getElementById('email-btn');
-            currentEmailScanData = data;
-            const panel = document.getElementById('email-result-panel');
-            const errBox = document.getElementById('email-error');
-
-            if (!sender && !subject && !body) {
-                errBox.textContent = '[ERROR] Please enter an originating sender email, subject, or message body payload.';
-                errBox.style.display = 'block';
-                return;
-            }
-
-            panel.classList.remove('visible');
-            document.getElementById('email-risk-fill').style.width = '0%';
-            errBox.style.display = 'none';
-
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner"></span> INSPECTING EMAIL PAYLOAD & LINKS...';
-            const t0 = performance.now();
-
-            try {
-                const [res] = await Promise.all([
-                    fetch('/scan-email', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ sender, subject, body })
-                    }),
-                    waitOneSecond()
-                ]);
-
-                const elapsed = Math.round(performance.now() - t0);
-                const data = await res.json();
-                if (!res.ok || data.error) {
-                    errBox.textContent = '[ERROR] ' + (data.error || 'Failed to analyze email.');
-                    errBox.style.display = 'block';
-                } else {
-                    const linkCount = data.scanned_links ? data.scanned_links.length : 0;
-                    const micro = getEmailMicroDetails(sender, subject, body, linkCount, elapsed, data.target);
-                    renderEmailResults(data, micro, subject || sender || 'email-payload');
-                }
-            } catch {
-                errBox.textContent = '[NETWORK ERROR] Ensure Flask server is running.';
-                errBox.style.display = 'block';
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Initiate Email Payload Threat Scan';
-            }
-        }
-
-        function renderEmailResults(data, micro, label) {
-            const panel = document.getElementById('email-result-panel');
-            panel.style.display = 'block';
-            requestAnimationFrame(() => panel.classList.add('visible'));
-
-            const tele = document.getElementById('email-micro-telemetry');
-            tele.innerHTML = '';
-            micro.forEach(m => {
-                tele.innerHTML += `<div class="meta-pill"><div class="meta-label">${m.label}</div><div class="meta-value" title="${m.value}">${m.value}</div></div>`;
-            });
-
-            const banner = document.getElementById('email-verdict-banner');
-            banner.className = 'verdict-banner ' + (data.is_safe ? 'safe' : 'danger');
-            document.getElementById('email-verdict-title').textContent = data.verdict;
-            document.getElementById('email-verdict-target').textContent = 'Target: ' + (data.target || 'Inspected Email Payload & Embedded Links');
-            document.getElementById('email-confidence').textContent = data.confidence + '%';
-
-            const risk = data.risk_score || 0;
-            document.getElementById('email-risk-text').textContent = risk + '% PHISHING PROBABILITY';
-            const fill = document.getElementById('email-risk-fill');
-            fill.style.backgroundColor = risk >= 50 ? '#ff2a54' : (risk >= 25 ? '#ffb703' : '#00f59b');
-            setTimeout(() => { fill.style.width = Math.min(100, Math.max(4, risk)) + '%'; }, 80);
-
-            const rList = document.getElementById('email-risk-list');
-            rList.innerHTML = (data.risk_flags && data.risk_flags.length)
-                ? data.risk_flags.map(f => `<li>▸ ${f}</li>`).join('')
-                : '<li>▸ 0 social-engineering triggers detected.</li>';
-
-            const sList = document.getElementById('email-safe-list');
-            sList.innerHTML = (data.safe_flags && data.safe_flags.length)
-                ? data.safe_flags.map(f => `<li>▸ ${f}</li>`).join('')
-                : '<li>▸ No positive trust indicators verified.</li>';
-
-            const linksPanel = document.getElementById('email-links-panel');
-            const linksList = document.getElementById('email-links-list');
-            const linkCount = (data.scanned_links && data.scanned_links.length) ? data.scanned_links.length : 0;
-            if (linkCount > 0) {
-                linksPanel.style.display = 'block';
-                document.getElementById('email-links-count').textContent = linkCount + ' Link(s) Checked';
-                linksList.innerHTML = data.scanned_links.map(item => {
-                    const cls = item.is_safe ? 'safe' : 'danger';
-                    const txt = item.is_safe ? `SAFE (${item.risk_percent}%)` : `PHISHING (${item.risk_percent}%)`;
-                    return `<div class="link-row"><span>${item.url}</span><span class="link-badge ${cls}">${txt}</span></div>`;
-                }).join('');
-            } else {
-                linksPanel.style.display = 'none';
-            }
-
-            // Update Upstream Email Funnel Telemetry Card
-            emailsAnalyzedCount++;
-            const flagCount = data.risk_flags ? data.risk_flags.length : 0;
-            totalEmailRiskFlags += flagCount;
-            totalEmailLinksTested += linkCount;
-
-            document.getElementById('conn-uri-cnt').textContent = linkCount + ' Links';
-            document.getElementById('af-emails-scanned').textContent = '+' + emailsAnalyzedCount;
-            document.getElementById('af-risk-flags').textContent = totalEmailRiskFlags;
-            document.getElementById('af-links-tested').textContent = totalEmailLinksTested;
-            document.getElementById('af-latest-risk').textContent = risk + '%';
-            document.getElementById('af-total-signals').textContent = 61 + (emailsAnalyzedCount * 7) + totalEmailLinksTested;
-
-            const primaryFinding = (data.risk_flags && data.risk_flags[0])
-                ? data.risk_flags[0]
-                : 'Verified Clean Email Payload';
-            prependFindingRow(primaryFinding, label, risk, data.is_safe);
-        }
-
-        // Prepends Live Scan Results to the Risk Probability Analyzer Table
-        function prependFindingRow(findingTitle, subTarget, risk, isSafe) {
-            totalScans++;
-            if (!isSafe) totalThreats++;
-            findingsCount++;
-
-            document.getElementById('kpi-scan-count').textContent = totalScans + ' Scan(s)';
-            document.getElementById('kpi-threat-count').textContent = totalThreats + ' Critical Threat(s) Blocked';
-            document.getElementById('findings-total-badge').textContent = findingsCount;
-
-            const priority = Math.max(5, Math.min(99, Math.round(risk)));
-            let prioClass = 'prio-med';
-            let sevClass = 'low';
-            let sevText = 'Low';
-            let barColor = '#00f59b';
-            let flagHtml = '<span style="color: var(--text-muted);">—</span>';
-            let riskLabel = 'Low';
-            let riskColor = '#6b7280';
-            let dashOffset = 35;
-            let rowClass = '';
-
-            if (risk >= 75) {
-                prioClass = 'prio-crit'; sevClass = 'crit'; sevText = 'Critical';
-                barColor = '#ff6347'; flagHtml = '<span class="kev-badge">THREAT</span>';
-                riskLabel = 'Urgent'; riskColor = '#ffffff'; dashOffset = 4; rowClass = 'urgent-row';
-            } else if (risk >= 50) {
-                prioClass = 'prio-crit'; sevClass = 'high'; sevText = 'High';
-                barColor = '#ff7b00'; flagHtml = '<span class="kev-badge">THREAT</span>';
-                riskLabel = 'Urgent'; riskColor = '#ffffff'; dashOffset = 9; rowClass = 'urgent-row';
-            } else if (risk >= 25) {
-                prioClass = 'prio-high'; sevClass = 'med'; sevText = 'Medium';
-                barColor = '#ffb703'; riskLabel = 'Needs Action'; riskColor = '#9ca3af'; dashOffset = 18;
-            }
-
-            const tbody = document.getElementById('findings-table-body');
-            const tr = document.createElement('tr');
-            if (rowClass) tr.className = rowClass;
-            tr.innerHTML = `
-            <td><span class="row-check"></span></td>
-            <td><span class="priority-num ${prioClass}">${priority}</span></td>
-            <td><span class="sev-box ${sevClass}">${sevText}</span></td>
-            <td>
-                <div class="finding-name" title="${findingTitle}">${findingTitle}</div>
-                <div class="finding-sub">${subTarget}</div>
-            </td>
-            <td>
-                <div class="prob-bar-wrap">
-                    <div class="prob-bar-track"><div class="prob-bar-fill" style="width: ${Math.max(4, risk)}%; background: ${barColor};"></div></div>
-                    <div class="prob-val-text">${risk}%</div>
-                </div>
-            </td>
-            <td>${flagHtml}</td>
-            <td>
-                <div class="risk-gauge-cell">
-                    <svg width="32" height="18" viewBox="0 0 32 18">
-                        <path d="M3 16 A13 13 0 0 1 29 16" fill="none" stroke="#262b3d" stroke-width="4"/>
-                        <path d="M3 16 A13 13 0 0 1 29 16" fill="none" stroke="${barColor}" stroke-width="4" stroke-dasharray="41" stroke-dashoffset="${dashOffset}"/>
-                    </svg>
-                    <span style="color: ${riskColor};">${riskLabel}</span>
-                </div>
-            </td>
-        `;
-            tbody.insertBefore(tr, tbody.firstChild);
-        }
-
-        function toggleFeatures() {
-            const grid = document.getElementById('feature-grid');
-            const icon = document.getElementById('toggle-icon');
-            const hidden = grid.style.display === 'none' || grid.style.display === '';
-            grid.style.display = hidden ? 'grid' : 'none';
-            icon.textContent = hidden ? '[ COLLAPSE 30-VECTOR MATRIX ▲ ]' : '[ EXPAND 30-VECTOR MATRIX ▼ ]';
-        }
-    </script>
+    
 
 
     <!-- ===================================================================== -->
@@ -2797,6 +2752,1422 @@
         </div>
     </div>
 
+<script>
+
+        // Sheild-X AI Client Controller & State Management
+        const waitOneSecond = () => new Promise(resolve => setTimeout(resolve, 800));
+        let totalScans = 0;
+        let totalThreats = 0;
+        let emailsAnalyzedCount = 0;
+        let totalEmailRiskFlags = 0;
+        let totalEmailLinksTested = 0;
+        let findingsCount = 5;
+
+        // Session state across scans and AI agent
+        let currentUrlScanData = null;
+        let currentEmailScanData = null;
+        let currentQrScanData = null;
+        let activeInvestigatorSession = null;
+        let activeInvestigatorTarget = null;
+        let activeDossierData = null;
+        let activeReportId = null;
+        let learningSessionId = null;
+        let currentQrFile = null;
+
+        // Top Scroll Progress Bar
+        window.addEventListener('scroll', () => {
+            const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+            const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+            const pb = document.getElementById('scroll-progress');
+            if (pb) pb.style.width = pct + '%';
+        });
+
+        // 3D Perspective Scroll Reveal Observer
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('in-view');
+                    }
+                });
+            }, { threshold: 0.12 });
+            document.querySelectorAll('.reveal-3d').forEach(el => observer.observe(el));
+        }
+
+        // Micro-Telemetry Helpers
+        function getUrlMicroDetails(rawUrl, elapsedMs) {
+            let norm = rawUrl.trim();
+            if (norm.includes('@') && !norm.includes('://')) {
+                const parts = norm.split('@');
+                return [
+                    { label: 'Input Target', value: 'Email Address' },
+                    { label: 'Sender User', value: parts[0] || 'Unknown' },
+                    { label: 'Sender Domain', value: parts[1] || 'Unknown' },
+                    { label: 'Target Length', value: rawUrl.length + ' chars' },
+                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
+                ];
+            }
+            if (!/^https?:\/\//i.test(norm)) norm = 'http://' + norm;
+            try {
+                const p = new URL(norm);
+                const proto = p.protocol.replace(':', '').toUpperCase();
+                const host = p.hostname || 'Unknown';
+                const port = p.port || (proto === 'HTTPS' ? '443 (TLS)' : '80 (HTTP)');
+                const parts = host.replace(/^www\./i, '').split('.');
+                const subDepth = Math.max(0, parts.length - 2);
+                return [
+                    { label: 'Protocol', value: proto },
+                    { label: 'Host Domain', value: host },
+                    { label: 'Target Port', value: port },
+                    { label: 'URI Length', value: rawUrl.length + ' chars' },
+                    { label: 'Subdomains', value: subDepth + ' level(s)' },
+                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
+                ];
+            } catch {
+                return [
+                    { label: 'URI Length', value: rawUrl.length + ' chars' },
+                    { label: 'Scan Latency', value: elapsedMs + ' ms' }
+                ];
+            }
+        }
+
+        function getEmailMicroDetails(sender, subject, body, linkCount, elapsedMs, targetFromData) {
+            let domain = 'Not Specified';
+            const effSender = sender || targetFromData || '';
+            if (effSender && effSender.includes('@')) {
+                domain = effSender.split('@').pop().replace(/[>\s"']/g, '');
+            } else if (effSender && effSender.includes('.')) {
+                domain = effSender;
+            }
+            const words = `${subject} ${body}`.trim().split(/\s+/).filter(Boolean).length;
+            return [
+                { label: 'Sender Identity', value: effSender || 'Payload Extracted' },
+                { label: 'Sender Domain', value: domain },
+                { label: 'Subject Length', value: (subject ? subject.length : 0) + ' chars' },
+                { label: 'Payload Words', value: words + ' words' },
+                { label: 'Embedded Links', value: linkCount + ' extracted' },
+                { label: 'Scan Latency', value: elapsedMs + ' ms' }
+            ];
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatAiText(text) {
+            if (!text) return '';
+            let formatted = escapeHtml(text);
+            formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            formatted = formatted.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            formatted = formatted.replace(/^### (.*$)/gim, '<div style="font-size:14px;font-weight:700;color:var(--accent-cyan);margin:8px 0 4px;">$1</div>');
+            formatted = formatted.replace(/^## (.*$)/gim, '<div style="font-size:15px;font-weight:700;color:var(--accent-cyan);margin:10px 0 4px;">$1</div>');
+            formatted = formatted.replace(/^# (.*$)/gim, '<div style="font-size:16px;font-weight:800;color:var(--text-main);margin:12px 0 6px;">$1</div>');
+            formatted = formatted.replace(/^\s*[-•*]\s+(.*$)/gim, '<li style="margin-left:18px;margin-bottom:4px;">$1</li>');
+            formatted = formatted.replace(/(<li>.*<\/li>)/s, '<ul style="margin:6px 0;">$1</ul>');
+            formatted = formatted.replace(/\n{2,}/g, '<br><br>');
+            formatted = formatted.replace(/\n/g, '<br>');
+            return formatted;
+        }
+
+        // ====================================================================
+        // URL SCANNER IMPLEMENTATION
+        // ====================================================================
+        async function handleUrlScan(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const urlInput = document.getElementById('url-input');
+            const url = (urlInput ? urlInput.value : '').trim();
+            const btn = document.getElementById('url-btn');
+            const panel = document.getElementById('url-result-panel');
+            const errBox = document.getElementById('url-error');
+
+            if (!url) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Please enter a target URL or IP to scan.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            if (panel) {
+                panel.classList.remove('visible');
+                panel.style.display = 'none';
+            }
+            const fill = document.getElementById('url-risk-fill');
+            if (fill) fill.style.width = '0%';
+            if (errBox) errBox.style.display = 'none';
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> SCANNING 30 URL VECTORS &amp; TLS...';
+            }
+            const t0 = performance.now();
+
+            try {
+                const [res] = await Promise.all([
+                    fetch('/scan-url', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ url })
+                    }),
+                    waitOneSecond()
+                ]);
+
+                const elapsed = Math.round(performance.now() - t0);
+                const data = await res.json();
+                if (!res.ok || data.error) {
+                    if (errBox) {
+                        errBox.textContent = '[ERROR] ' + (data.error || 'Failed to scan URL.');
+                        errBox.style.display = 'block';
+                    }
+                } else {
+                    currentUrlScanData = data;
+                    renderUrlResults(data, getUrlMicroDetails(url, elapsed), url);
+                }
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = '[NETWORK ERROR] Ensure Sheild-X backend server is running on http://127.0.0.1:5000.';
+                    errBox.style.display = 'block';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Initiate Website URL Threat Scan';
+                }
+            }
+        }
+
+        function renderUrlResults(data, micro, rawUrl) {
+            const panel = document.getElementById('url-result-panel');
+            if (!panel) return;
+            panel.style.display = 'block';
+            requestAnimationFrame(() => panel.classList.add('visible'));
+
+            const tele = document.getElementById('url-micro-telemetry');
+            if (tele) {
+                tele.innerHTML = '';
+                micro.forEach(m => {
+                    tele.innerHTML += `<div class="meta-pill"><div class="meta-label">${escapeHtml(m.label)}</div><div class="meta-value" title="${escapeHtml(m.value)}">${escapeHtml(m.value)}</div></div>`;
+                });
+            }
+
+            const banner = document.getElementById('url-verdict-banner');
+            if (banner) {
+                banner.className = 'verdict-banner ' + (data.is_safe ? 'safe' : 'danger');
+            }
+            const vTitle = document.getElementById('url-verdict-title');
+            if (vTitle) vTitle.textContent = data.verdict;
+            const vTarget = document.getElementById('url-verdict-target');
+            if (vTarget) vTarget.textContent = 'Inspected Target: ' + (data.target || rawUrl);
+            const conf = document.getElementById('url-confidence');
+            if (conf) conf.textContent = (data.confidence !== undefined ? data.confidence : 95.0) + '%';
+
+            const risk = data.risk_score !== undefined ? data.risk_score : 0;
+            const rText = document.getElementById('url-risk-text');
+            if (rText) rText.textContent = risk + '% PHISHING PROBABILITY';
+
+            const fill = document.getElementById('url-risk-fill');
+            if (fill) {
+                fill.style.backgroundColor = risk >= 50 ? 'var(--sev-danger)' : (risk >= 25 ? 'var(--sev-warning)' : 'var(--sev-safe)');
+                setTimeout(() => { fill.style.width = Math.min(100, Math.max(4, risk)) + '%'; }, 80);
+            }
+
+            const rList = document.getElementById('url-risk-list');
+            if (rList) {
+                rList.innerHTML = (data.risk_flags && data.risk_flags.length)
+                    ? data.risk_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ 0 hostile threat vectors detected.</li>';
+            }
+
+            const sList = document.getElementById('url-safe-list');
+            if (sList) {
+                sList.innerHTML = (data.safe_flags && data.safe_flags.length)
+                    ? data.safe_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ No positive trust signals verified.</li>';
+            }
+
+            // Render 30 Extracted Feature Matrix
+            const grid = document.getElementById('feature-grid');
+            if (grid) {
+                grid.innerHTML = '';
+                if (data.extracted_features) {
+                    Object.entries(data.extracted_features).forEach(([k, v]) => {
+                        grid.innerHTML += `<div class="feature-chip"><span>${escapeHtml(k)}</span><span class="val-${v}">${v}</span></div>`;
+                    });
+                }
+            }
+
+            // Update primary findings table & KPI counters
+            const primaryFinding = (data.risk_flags && data.risk_flags[0])
+                ? data.risk_flags[0]
+                : 'Verified Clean Target Structure & Identity';
+            const aiBox = document.getElementById('url-ai-box');
+            const aiText = document.getElementById('url-ai-text');
+            if (aiBox && aiText) {
+                if (data.ai_explanation) {
+                    aiBox.style.display = 'block';
+                    aiText.innerHTML = formatAiText(data.ai_explanation);
+                } else {
+                    aiBox.style.display = 'none';
+                }
+            }
+            prependFindingRow(primaryFinding, rawUrl, risk, data.is_safe);
+
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // ====================================================================
+        // EMAIL SCANNER IMPLEMENTATION
+        // ====================================================================
+        function loadEmailPreset(type) {
+            const senderInp = document.getElementById('email-sender');
+            const subjInp = document.getElementById('email-subject');
+            const bodyInp = document.getElementById('email-body');
+            if (!senderInp || !subjInp || !bodyInp) return;
+
+            if (type === 'paypal') {
+                senderInp.value = 'service@paypal-update-center.com';
+                subjInp.value = 'URGENT: Your account has been temporarily locked';
+                bodyInp.value = 'Dear customer, We noticed suspicious sign-in attempts on your PayPal account. Your account has been restricted immediately. Please verify your identity and confirm credentials within 24 hours to restore full access: http://paypal-update-center.com/login';
+            } else if (type === 'geeksquad') {
+                senderInp.value = 'support@geek-squad-renewals.com';
+                subjInp.value = 'Invoice #GS-93821 Auto-Debited $399.00 USD';
+                bodyInp.value = 'Thank you for your business! Your annual Geek Squad Total Tech Support subscription was successfully auto-renewed for $399.00. This charge has been deducted from your bank account. If you did not authorize this payment or wish to cancel, contact our refund department immediately toll free at 1-800-555-0199.';
+            } else if (type === 'gmailspoof') {
+                senderInp.value = '"Bank of America Fraud Alert" <alert9482@gmail.com>';
+                subjInp.value = 'URGENT: Wire transfer of $4,500.00 initiated';
+                bodyInp.value = 'An unauthorized wire transfer was requested from your bank account. If this was not you, please verify your account number and PIN immediately to stop the transaction.';
+            } else if (type === 'fakemail') {
+                senderInp.value = 'user84920@fakemailgenerator.com';
+                subjInp.value = 'Security Verification: Action Required';
+                bodyInp.value = 'Dear customer, We detected an unauthorized login to your account. Click below immediately to verify your identity and confirm your credentials before your account is closed permanently.';
+            } else if (type === 'delivery') {
+                senderInp.value = 'tracking-update@usps-customs-notice.xyz';
+                subjInp.value = 'USPS: Package delivery on hold due to address error';
+                bodyInp.value = 'Your package #US-982104-DE could not be delivered due to an incorrect address. Please update your delivery address and pay the unpaid customs fee of $1.99: http://usps-customs-notice.xyz/track';
+            } else if (type === 'legit') {
+                senderInp.value = 'auto-confirm@amazon.com';
+                subjInp.value = 'Your Amazon.com order #112-9482910 has shipped';
+                bodyInp.value = 'Hello, Your package is on the way! You can track your order status directly inside your Amazon account portal. Thank you for shopping with us.';
+            }
+        }
+
+        async function handleEmailScan(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const senderInp = document.getElementById('email-sender');
+            const subjInp = document.getElementById('email-subject');
+            const bodyInp = document.getElementById('email-body');
+            const sender = (senderInp ? senderInp.value : '').trim();
+            const subject = (subjInp ? subjInp.value : '').trim();
+            const body = (bodyInp ? bodyInp.value : '').trim();
+            const btn = document.getElementById('email-btn');
+            const panel = document.getElementById('email-result-panel');
+            const errBox = document.getElementById('email-error');
+
+            if (!sender && !subject && !body) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Please enter an originating sender email, subject, or message body payload.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            if (panel) {
+                panel.classList.remove('visible');
+                panel.style.display = 'none';
+            }
+            const fill = document.getElementById('email-risk-fill');
+            if (fill) fill.style.width = '0%';
+            if (errBox) errBox.style.display = 'none';
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> INSPECTING EMAIL PAYLOAD &amp; LINKS...';
+            }
+            const t0 = performance.now();
+
+            try {
+                const [res] = await Promise.all([
+                    fetch('/scan-email', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ sender, subject, body })
+                    }),
+                    waitOneSecond()
+                ]);
+
+                const elapsed = Math.round(performance.now() - t0);
+                const data = await res.json();
+                if (!res.ok || data.error) {
+                    if (errBox) {
+                        errBox.textContent = '[ERROR] ' + (data.error || 'Failed to inspect email.');
+                        errBox.style.display = 'block';
+                    }
+                } else {
+                    currentEmailScanData = data;
+                    const linksCount = (data.links && data.links.length) || 0;
+                    renderEmailResults(data, getEmailMicroDetails(sender, subject, body, linksCount, elapsed, data.target), sender || subject || 'Email Payload');
+                }
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = '[NETWORK ERROR] Ensure Sheild-X backend server is running on http://127.0.0.1:5000.';
+                    errBox.style.display = 'block';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Initiate Email Payload Threat Scan';
+                }
+            }
+        }
+
+        function renderEmailResults(data, micro, label) {
+            const panel = document.getElementById('email-result-panel');
+            if (!panel) return;
+            panel.style.display = 'block';
+            requestAnimationFrame(() => panel.classList.add('visible'));
+
+            const tele = document.getElementById('email-micro-telemetry');
+            if (tele) {
+                tele.innerHTML = '';
+                micro.forEach(m => {
+                    tele.innerHTML += `<div class="meta-pill"><div class="meta-label">${escapeHtml(m.label)}</div><div class="meta-value" title="${escapeHtml(m.value)}">${escapeHtml(m.value)}</div></div>`;
+                });
+            }
+
+            const banner = document.getElementById('email-verdict-banner');
+            if (banner) {
+                banner.className = 'verdict-banner ' + (data.is_safe ? 'safe' : 'danger');
+            }
+            const vTitle = document.getElementById('email-verdict-title');
+            if (vTitle) vTitle.textContent = data.verdict;
+            const vTarget = document.getElementById('email-verdict-target');
+            if (vTarget) vTarget.textContent = 'Inspected Target: ' + (data.target || label);
+            const conf = document.getElementById('email-confidence');
+            if (conf) conf.textContent = (data.confidence !== undefined ? data.confidence : 95.0) + '%';
+
+            const risk = data.risk_score !== undefined ? data.risk_score : 0;
+            const rText = document.getElementById('email-risk-text');
+            if (rText) rText.textContent = risk + '% PHISHING PROBABILITY';
+
+            const fill = document.getElementById('email-risk-fill');
+            if (fill) {
+                fill.style.backgroundColor = risk >= 50 ? 'var(--sev-danger)' : (risk >= 25 ? 'var(--sev-warning)' : 'var(--sev-safe)');
+                setTimeout(() => { fill.style.width = Math.min(100, Math.max(4, risk)) + '%'; }, 80);
+            }
+
+            const rList = document.getElementById('email-risk-list');
+            if (rList) {
+                rList.innerHTML = (data.risk_flags && data.risk_flags.length)
+                    ? data.risk_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ 0 hostile threat vectors detected.</li>';
+            }
+
+            const sList = document.getElementById('email-safe-list');
+            if (sList) {
+                sList.innerHTML = (data.safe_flags && data.safe_flags.length)
+                    ? data.safe_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ No positive trust signals verified.</li>';
+            }
+
+            // Embedded links panel
+            const linksPanel = document.getElementById('email-links-panel');
+            const linksList = document.getElementById('email-links-list');
+            const linksCnt = document.getElementById('email-links-count');
+            if (linksPanel && linksList) {
+                if (data.links && data.links.length > 0) {
+                    linksPanel.style.display = 'block';
+                    if (linksCnt) linksCnt.textContent = data.links.length + ' Links';
+                    linksList.innerHTML = data.links.map(l => {
+                        const targetUrl = typeof l === 'string' ? l : (l.url || JSON.stringify(l));
+                        const lVerdict = l.verdict || (l.is_safe === false ? 'Suspicious' : 'Clean');
+                        const lBadgeClass = lVerdict === 'Suspicious' || l.is_safe === false ? 'danger' : 'safe';
+                        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border-radius:4px;margin-bottom:6px;font-size:12.5px;font-family:monospace;word-break:break-all;">
+                            <span>${escapeHtml(targetUrl)}</span>
+                            <span class="sev-box ${lBadgeClass}" style="margin-left:12px;font-size:11px;">${escapeHtml(lVerdict)}</span>
+                        </div>`;
+                    }).join('');
+                } else {
+                    linksPanel.style.display = 'none';
+                }
+            }
+
+            // Telemetry counters
+            emailsAnalyzedCount++;
+            if (data.risk_flags) totalEmailRiskFlags += data.risk_flags.length;
+            if (data.links) totalEmailLinksTested += data.links.length;
+
+            const elEmails = document.getElementById('af-emails-scanned');
+            if (elEmails) elEmails.textContent = emailsAnalyzedCount;
+            const elFlags = document.getElementById('af-risk-flags');
+            if (elFlags) elFlags.textContent = totalEmailRiskFlags;
+            const elLinks = document.getElementById('af-links-tested');
+            if (elLinks) elLinks.textContent = totalEmailLinksTested;
+            const elLatest = document.getElementById('af-latest-risk');
+            if (elLatest) elLatest.textContent = risk + '%';
+            const elSignals = document.getElementById('af-total-signals');
+            if (elSignals) elSignals.textContent = 61 + (emailsAnalyzedCount * 7) + totalEmailLinksTested;
+
+            const primaryFinding = (data.risk_flags && data.risk_flags[0])
+                ? data.risk_flags[0]
+                : 'Verified Clean Email Payload';
+            const aiBox = document.getElementById('email-ai-box');
+            const aiText = document.getElementById('email-ai-text');
+            if (aiBox && aiText) {
+                if (data.ai_explanation) {
+                    aiBox.style.display = 'block';
+                    aiText.innerHTML = formatAiText(data.ai_explanation);
+                } else {
+                    aiBox.style.display = 'none';
+                }
+            }
+            prependFindingRow(primaryFinding, label, risk, data.is_safe);
+
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // ====================================================================
+        // QR QUISHING SCANNER IMPLEMENTATION
+        // ====================================================================
+        function initQrDropzone() {
+            const dropzone = document.getElementById('qr-dropzone');
+            const fileInput = document.getElementById('qr-file-input');
+            if (!dropzone || !fileInput) return;
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('drag-over');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('drag-over');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                if (dt && dt.files && dt.files.length > 0) {
+                    loadQrFile(dt.files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', function () {
+                if (this.files && this.files.length > 0) {
+                    loadQrFile(this.files[0]);
+                }
+            });
+        }
+
+        function loadQrFile(file) {
+            if (!file) return;
+            const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+            const errBox = document.getElementById('qr-error');
+
+            if (!validTypes.includes(file.type) && !file.name.match(/\.(png|jpe?g|webp)$/i)) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Invalid file format. Please upload a PNG, JPEG, or WEBP QR code image.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Image file exceeds 10 MB limit.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            if (errBox) errBox.style.display = 'none';
+            currentQrFile = file;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const previewImg = document.getElementById('qr-preview-img');
+                const previewContainer = document.getElementById('qr-preview-container');
+                const promptBox = document.getElementById('qr-upload-prompt');
+                const detailsBox = document.getElementById('qr-file-details');
+
+                if (previewImg) previewImg.src = e.target.result;
+                if (detailsBox) detailsBox.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+                if (promptBox) promptBox.style.display = 'none';
+                if (previewContainer) previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetQrUpload() {
+            currentQrFile = null;
+            const fileInput = document.getElementById('qr-file-input');
+            if (fileInput) fileInput.value = '';
+            const previewContainer = document.getElementById('qr-preview-container');
+            if (previewContainer) previewContainer.style.display = 'none';
+            const promptBox = document.getElementById('qr-upload-prompt');
+            if (promptBox) promptBox.style.display = 'block';
+            const resultPanel = document.getElementById('qr-result-panel');
+            if (resultPanel) {
+                resultPanel.style.display = 'none';
+                resultPanel.classList.remove('visible');
+            }
+            const errBox = document.getElementById('qr-error');
+            if (errBox) errBox.style.display = 'none';
+        }
+
+        async function executeQrScan() {
+            const errBox = document.getElementById('qr-error');
+            const btn = document.getElementById('btn-scan-qr');
+            const panel = document.getElementById('qr-result-panel');
+
+            if (!currentQrFile) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Please select or drop a QR code image to decode.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            if (errBox) errBox.style.display = 'none';
+            if (panel) {
+                panel.style.display = 'none';
+                panel.classList.remove('visible');
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> DECODING &amp; INSPECTING QR...';
+            }
+            const t0 = performance.now();
+
+            try {
+                const formData = new FormData();
+                formData.append('file', currentQrFile);
+
+                const [res] = await Promise.all([
+                    fetch('/scan-qr', {
+                        method: 'POST',
+                        body: formData
+                    }),
+                    waitOneSecond()
+                ]);
+
+                const elapsed = Math.round(performance.now() - t0);
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    if (errBox) {
+                        errBox.textContent = '[ERROR] ' + (data.error || data.message || 'Failed to decode QR image.');
+                        errBox.style.display = 'block';
+                    }
+                } else {
+                    currentQrScanData = data;
+                    renderQrResults(data, elapsed);
+                }
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = '[NETWORK ERROR] Failed to connect to Sheild-X backend.';
+                    errBox.style.display = 'block';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Scan & Decode QR Code';
+                }
+            }
+        }
+
+        function renderQrResults(data, elapsedMs) {
+            const panel = document.getElementById('qr-result-panel');
+            if (!panel) return;
+            panel.style.display = 'block';
+            requestAnimationFrame(() => panel.classList.add('visible'));
+
+            const tele = document.getElementById('qr-micro-telemetry');
+            if (tele) {
+                tele.innerHTML = `
+                    <div class="meta-pill"><div class="meta-label">QR Engine</div><div class="meta-value">${escapeHtml(data.engine || 'OpenCV QRCodeDetector')}</div></div>
+                    <div class="meta-pill"><div class="meta-label">Payload Type</div><div class="meta-value">${escapeHtml(data.payload_type || 'Decoded Payload')}</div></div>
+                    <div class="meta-pill"><div class="meta-label">Dimensions</div><div class="meta-value">${escapeHtml(data.dimensions ? `${data.dimensions.width}x${data.dimensions.height}` : 'Normalized')}</div></div>
+                    <div class="meta-pill"><div class="meta-label">Latency</div><div class="meta-value">${elapsedMs} ms</div></div>
+                `;
+            }
+
+            const banner = document.getElementById('qr-verdict-banner');
+            if (banner) banner.className = 'verdict-banner ' + (data.is_safe ? 'safe' : 'danger');
+
+            const vTitle = document.getElementById('qr-verdict-title');
+            if (vTitle) vTitle.textContent = data.verdict;
+
+            const pBadge = document.getElementById('qr-payload-type-badge');
+            if (pBadge) pBadge.textContent = 'Payload Type: ' + (data.payload_type || 'Web URL');
+
+            const conf = document.getElementById('qr-confidence');
+            if (conf) conf.textContent = (data.confidence !== undefined ? data.confidence : 98.5) + '%';
+
+            const decodedBox = document.getElementById('qr-decoded-text');
+            if (decodedBox) decodedBox.textContent = data.decoded_payload || data.target || 'None';
+
+            const risk = data.risk_score !== undefined ? data.risk_score : (data.is_safe ? 5.0 : 95.0);
+            const rText = document.getElementById('qr-risk-text');
+            if (rText) rText.textContent = risk + '%';
+
+            const fill = document.getElementById('qr-risk-fill');
+            if (fill) {
+                fill.style.backgroundColor = risk >= 50 ? 'var(--sev-danger)' : (risk >= 25 ? 'var(--sev-warning)' : 'var(--sev-safe)');
+                setTimeout(() => { fill.style.width = Math.min(100, Math.max(4, risk)) + '%'; }, 80);
+            }
+
+            const rList = document.getElementById('qr-risk-list');
+            if (rList) {
+                rList.innerHTML = (data.risk_flags && data.risk_flags.length)
+                    ? data.risk_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ 0 hostile threat vectors detected.</li>';
+            }
+
+            const sList = document.getElementById('qr-safe-list');
+            if (sList) {
+                sList.innerHTML = (data.safe_flags && data.safe_flags.length)
+                    ? data.safe_flags.map(f => `<li>▸ ${escapeHtml(f)}</li>`).join('')
+                    : '<li>▸ Verified payload formatting &amp; schema.</li>';
+            }
+
+            const primaryFinding = (data.risk_flags && data.risk_flags[0])
+                ? data.risk_flags[0]
+                : (data.is_safe ? 'Verified Safe QR Payload' : 'Quishing Phishing Lure');
+            const aiBox = document.getElementById('qr-ai-box');
+            const aiText = document.getElementById('qr-ai-text');
+            if (aiBox && aiText) {
+                if (data.ai_explanation) {
+                    aiBox.style.display = 'block';
+                    aiText.innerHTML = formatAiText(data.ai_explanation);
+                } else {
+                    aiBox.style.display = 'none';
+                }
+            }
+            prependFindingRow(primaryFinding, data.decoded_payload || 'QR Code', risk, data.is_safe);
+
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function generateAndLoadSampleQr(text, label) {
+            const errBox = document.getElementById('qr-error');
+            if (errBox) errBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/sample-qr?text=' + encodeURIComponent(text));
+                if (!res.ok) throw new Error('Sample generation failed');
+                const blob = await res.blob();
+                const safeName = 'sample_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.png';
+                const file = new File([blob], safeName, { type: 'image/png' });
+                loadQrFile(file);
+                // Automatically execute scan after short preview
+                setTimeout(() => {
+                    executeQrScan();
+                }, 300);
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = '[ERROR] Could not generate sample QR: ' + err.message;
+                    errBox.style.display = 'block';
+                }
+            }
+        }
+
+        // ====================================================================
+        // AI CYBERSECURITY INVESTIGATOR AGENT IMPLEMENTATION
+        // ====================================================================
+        function launchUrlInvestigator() {
+            if (!currentUrlScanData) {
+                alert('Please run a Website URL scan first before launching the AI Threat Investigator.');
+                return;
+            }
+            startInvestigationForScan(currentUrlScanData, 'url');
+        }
+
+        function launchEmailInvestigator() {
+            if (!currentEmailScanData) {
+                alert('Please run an Email scan first before launching the AI Threat Investigator.');
+                return;
+            }
+            startInvestigationForScan(currentEmailScanData, 'email');
+        }
+
+        function launchQrInvestigator() {
+            if (!currentQrScanData) {
+                alert('Please decode and scan a QR code first before launching the AI Threat Investigator.');
+                return;
+            }
+            startInvestigationForScan(currentQrScanData, 'qr');
+        }
+
+        async function startInvestigationForScan(scanData, mode) {
+            const modal = document.getElementById('investigator-modal');
+            const targetLabel = document.getElementById('investigator-target-label');
+            const chatBox = document.getElementById('investigator-chat-box');
+            const input = document.getElementById('investigator-input');
+
+            if (!modal || !chatBox) return;
+
+            activeInvestigatorTarget = scanData.target || scanData.decoded_payload || 'Inspected Target';
+            if (targetLabel) targetLabel.textContent = activeInvestigatorTarget;
+
+            modal.classList.add('active');
+            chatBox.innerHTML = `
+                <div class="chat-bubble agent">
+                    <span class="spinner"></span> Contacting Sheild-X AI Threat Investigator (Qwen 2.5 3B / Ollama)...
+                </div>
+            `;
+
+            try {
+                const res = await fetch('/api/investigate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scan_result: scanData })
+                });
+
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    chatBox.innerHTML = `
+                        <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-warning);">
+                            <strong style="color: var(--sev-warning);">[AI Threat Investigator Notice]</strong><br>
+                            ${escapeHtml(data.error || 'Local Ollama AI engine is offline or initializing. Running in deterministic heuristic mode.')}
+                            <div style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">
+                                Target: <strong>${escapeHtml(activeInvestigatorTarget)}</strong> &bull; Verdict: <strong>${escapeHtml(scanData.verdict || 'Unknown')}</strong> &bull; Risk Score: <strong>${scanData.risk_score || 0}%</strong>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    activeInvestigatorSession = data.session_id;
+                    const inv = (typeof data.investigation === 'object' && data.investigation !== null) ? data.investigation : {};
+                    let summaryHtml = (typeof data.investigation === 'string') 
+                        ? formatAiText(data.investigation) 
+                        : formatAiText(inv.threat_summary || 'Analysis complete.');
+
+                    let mitreHtml = '';
+                    if (inv.mitre_attack_vectors && inv.mitre_attack_vectors.length > 0) {
+                        mitreHtml = '<div style="margin: 10px 0;"><strong style="color: var(--accent-cyan); font-size: 12px;">MITRE ATT&amp;CK VECTORS:</strong><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">' +
+                            inv.mitre_attack_vectors.map(m => `<span style="background:rgba(34,211,238,0.12);color:var(--accent-cyan);border:1px solid rgba(34,211,238,0.3);padding:2px 8px;border-radius:4px;font-size:11px;">${escapeHtml(m)}</span>`).join('') +
+                            '</div></div>';
+                    }
+
+                    let consequencesHtml = '';
+                    if (inv.potential_consequences && inv.potential_consequences.length > 0) {
+                        consequencesHtml = '<div style="margin: 10px 0;"><strong style="color: var(--sev-danger); font-size: 12px;">POTENTIAL EXPLOIT IMPACT:</strong><ul style="margin: 4px 0 0 16px; font-size: 12.5px;">' +
+                            inv.potential_consequences.map(c => `<li>${escapeHtml(c)}</li>`).join('') +
+                            '</ul></div>';
+                    }
+
+                    let playbookHtml = '';
+                    if (inv.soc_incident_playbook && inv.soc_incident_playbook.length > 0) {
+                        playbookHtml = '<div style="margin: 10px 0;"><strong style="color: var(--sev-safe); font-size: 12px;">SOC CONTAINMENT PLAYBOOK:</strong><ol style="margin: 4px 0 0 18px; font-size: 12.5px;">' +
+                            inv.soc_incident_playbook.map(p => `<li>${escapeHtml(p)}</li>`).join('') +
+                            '</ol></div>';
+                    }
+
+                    chatBox.innerHTML = `
+                        <div class="chat-bubble agent">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.15);padding-bottom:6px;">
+                                <strong style="color:var(--accent-cyan);font-size:13.5px;">⚡ Sheild-X AI Threat Investigator: Initial Forensic Brief</strong>
+                                <span style="font-size:11px;color:var(--text-muted);font-family:monospace;">Session: ${escapeHtml(activeInvestigatorSession).substring(0, 16)}...</span>
+                            </div>
+                            <div style="font-size: 13.5px; line-height: 1.6; color: var(--text-main);">${summaryHtml}</div>
+                            ${mitreHtml}
+                            ${consequencesHtml}
+                            ${playbookHtml}
+                            <div style="margin-top:12px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.15);font-size:11.5px;color:var(--text-muted);">
+                                You can ask follow-up questions below or use the suggested query chips.
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                chatBox.innerHTML = `
+                    <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-danger);">
+                        <strong style="color:var(--sev-danger);">[Investigation Connection Error]</strong><br>
+                        Could not connect to /api/investigate. Ensure the Sheild-X backend is running.
+                    </div>
+                `;
+            }
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+            if (input) input.focus();
+        }
+
+        async function sendInvestigatorChat() {
+            const input = document.getElementById('investigator-input');
+            const chatBox = document.getElementById('investigator-chat-box');
+            const btn = document.getElementById('investigator-send-btn');
+            const question = (input ? input.value : '').trim();
+
+            if (!question) return;
+
+            // Append user message bubble
+            chatBox.innerHTML += `
+                <div class="chat-bubble user">
+                    <strong>User Inquiry:</strong><br>${escapeHtml(question)}
+                </div>
+            `;
+            if (input) input.value = '';
+
+            const typingId = 'typing-' + Date.now();
+            chatBox.innerHTML += `
+                <div class="chat-bubble agent" id="${typingId}">
+                    <span class="spinner"></span> AI Investigator analyzing context &amp; intelligence records...
+                </div>
+            `;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            if (btn) btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/investigate/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: activeInvestigatorSession || 'adhoc-session',
+                        question: question
+                    })
+                });
+
+                const data = await res.json();
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+
+                if (!res.ok || !data.success) {
+                    chatBox.innerHTML += `
+                        <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-warning);">
+                            <strong style="color: var(--sev-warning);">Investigator Notice:</strong><br>
+                            ${escapeHtml(data.error || 'Failed to generate response. Ollama may be offline or busy.')}
+                        </div>
+                    `;
+                } else {
+                    chatBox.innerHTML += `
+                        <div class="chat-bubble agent">
+                            <strong style="color: var(--accent-cyan);">AI Investigator:</strong><br>
+                            <div style="font-size: 13.5px; line-height: 1.6; margin-top: 4px;">${formatAiText(data.reply || '')}</div>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+                chatBox.innerHTML += `
+                    <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-danger);">
+                        <strong style="color: var(--sev-danger);">Network Error:</strong> Failed to reach /api/investigate/chat.
+                    </div>
+                `;
+            } finally {
+                if (btn) btn.disabled = false;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                if (input) input.focus();
+            }
+        }
+
+        function quickAskInvestigator(questionText) {
+            const input = document.getElementById('investigator-input');
+            if (input) {
+                input.value = questionText;
+                sendInvestigatorChat();
+            }
+        }
+
+        function closeInvestigatorModal() {
+            const modal = document.getElementById('investigator-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        // ====================================================================
+        // THREAT INTELLIGENCE DOSSIER & PDF EXPORT IMPLEMENTATION
+        // ====================================================================
+        function launchUrlReport() {
+            if (!currentUrlScanData) {
+                alert('Please run a Website URL scan first before generating a Threat Dossier.');
+                return;
+            }
+            openThreatReport(currentUrlScanData);
+        }
+
+        function launchEmailReport() {
+            if (!currentEmailScanData) {
+                alert('Please run an Email scan first before generating a Threat Dossier.');
+                return;
+            }
+            openThreatReport(currentEmailScanData);
+        }
+
+        function launchQrReport() {
+            if (!currentQrScanData) {
+                alert('Please decode and scan a QR code first before generating a Threat Dossier.');
+                return;
+            }
+            openThreatReport(currentQrScanData);
+        }
+
+        async function openThreatReport(scanData) {
+            const modal = document.getElementById('report-modal');
+            const bodyContent = document.getElementById('report-body-content');
+            const idBadge = document.getElementById('report-id-badge');
+
+            if (!modal || !bodyContent) return;
+
+            modal.classList.add('active');
+            bodyContent.innerHTML = `
+                <div style="text-align: center; padding: 40px 20px;">
+                    <span class="spinner" style="width: 24px; height: 24px; border-width: 3px;"></span>
+                    <div style="margin-top: 14px; font-weight: 700; color: var(--accent-cyan); font-size: 14px;">
+                        Synthesizing Comprehensive Threat Intelligence Dossier &amp; SHAP Feature Attributions...
+                    </div>
+                </div>
+            `;
+
+            try {
+                const res = await fetch('/api/generate-report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scan_result: scanData })
+                });
+
+                const report = await res.json();
+                if (!res.ok || report.error) {
+                    bodyContent.innerHTML = `
+                        <div style="padding: 20px; background: rgba(244,63,94,0.1); border: 1px solid var(--sev-danger); border-radius: 8px; color: var(--sev-danger);">
+                            [ERROR] ${escapeHtml(report.error || 'Failed to generate threat dossier.')}
+                        </div>
+                    `;
+                    return;
+                }
+
+                activeDossierData = report;
+                activeReportId = report.report_id || 'SX-RPT-EXPORT';
+                if (idBadge) idBadge.textContent = activeReportId;
+
+                renderDossierView(report, bodyContent);
+            } catch (err) {
+                bodyContent.innerHTML = `
+                    <div style="padding: 20px; background: rgba(244,63,94,0.1); border: 1px solid var(--sev-danger); border-radius: 8px; color: var(--sev-danger);">
+                        [NETWORK ERROR] Could not contact /api/generate-report. Ensure the backend is active.
+                    </div>
+                `;
+            }
+        }
+
+        function renderDossierView(rpt, container) {
+            const rLevel = rpt.risk_level || (rpt.is_safe ? 'LOW' : 'CRITICAL');
+            let pillColor = 'var(--sev-safe)';
+            if (rLevel === 'CRITICAL' || rLevel === 'HIGH') pillColor = 'var(--sev-danger)';
+            else if (rLevel === 'MEDIUM') pillColor = 'var(--sev-warning)';
+
+            // Attack sequence stages
+            let seqHtml = '';
+            if (rpt.hypothetical_attack_sequence && rpt.hypothetical_attack_sequence.length > 0) {
+                seqHtml = `
+                    <div style="margin: 20px 0;">
+                        <h4 style="font-size: 13px; font-weight: 800; color: var(--accent-violet-bright); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">
+                            Hypothetical Attack Sequence Timeline (4 Phases)
+                        </h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                            ${rpt.hypothetical_attack_sequence.map((step, idx) => `
+                                <div style="background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-cyan); padding: 12px; border-radius: 6px;">
+                                    <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-weight: 700;">
+                                        <span>PHASE ${idx + 1}: ${escapeHtml(step.phase || 'Vector')}</span>
+                                        <span style="color: var(--accent-cyan); font-family: monospace;">${escapeHtml(step.mitre_id || '')}</span>
+                                    </div>
+                                    <div style="font-size: 12.5px; color: var(--text-main); margin-top: 6px; line-height: 1.4;">${escapeHtml(step.detail || '')}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // SHAP Feature Importance
+            let shapHtml = '';
+            if (rpt.shap_feature_importance && rpt.shap_feature_importance.length > 0) {
+                shapHtml = `
+                    <div style="margin: 20px 0;">
+                        <h4 style="font-size: 13px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">
+                            SHAP Feature Attributions (Top Contributors)
+                        </h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px;">
+                            ${rpt.shap_feature_importance.slice(0, 6).map(item => `
+                                <div style="background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">${escapeHtml(item.feature_name || item.name || 'Signal')}</div>
+                                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(item.description || '')}</div>
+                                    </div>
+                                    <span style="font-size: 12px; font-weight: 800; font-family: monospace; color: ${(item.impact_direction === 'suspicious' || (item.shap_value || 0) > 0) ? 'var(--sev-danger)' : 'var(--sev-safe)'}; margin-left: 8px;">
+                                        ${(item.shap_value || 0) > 0 ? '+' : ''}${typeof item.shap_value === 'number' ? item.shap_value.toFixed(3) : item.shap_value}
+                                    </span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // SOC Playbook
+            let playbookHtml = '';
+            if (rpt.soc_playbook && rpt.soc_playbook.length > 0) {
+                playbookHtml = `
+                    <div style="margin: 20px 0;">
+                        <h4 style="font-size: 13px; font-weight: 800; color: var(--sev-safe); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">
+                            Recommended SOC Containment &amp; Hardening Checklist
+                        </h4>
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            ${rpt.soc_playbook.map((act, i) => `
+                                <div style="display: flex; align-items: flex-start; gap: 10px; background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); padding: 10px 14px; border-radius: 6px; font-size: 13px;">
+                                    <span style="color: var(--sev-safe); font-weight: 800;">${i + 1}.</span>
+                                    <span>${escapeHtml(act)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <div style="font-size: 11.5px; color: var(--text-muted); font-family: monospace;">TARGET UNDER AUDIT</div>
+                        <div style="font-size: 16px; font-weight: 800; color: var(--text-main); word-break: break-all; margin-top: 3px;">
+                            ${escapeHtml(rpt.target || 'N/A')}
+                        </div>
+                        <div style="font-size: 11.5px; color: var(--text-dim); margin-top: 3px;">Generated: ${escapeHtml(rpt.generated_at || new Date().toISOString())}</div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <div style="padding: 6px 14px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid ${pillColor}; text-align: center;">
+                            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">SEVERITY</div>
+                            <div style="font-size: 14px; font-weight: 900; color: ${pillColor};">${escapeHtml(rLevel)}</div>
+                        </div>
+                        <div style="padding: 6px 14px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid var(--accent-cyan); text-align: center;">
+                            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">RISK SCORE</div>
+                            <div style="font-size: 14px; font-weight: 900; color: var(--accent-cyan);">${rpt.risk_score || 0}%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-surface-elevated); border-left: 4px solid var(--accent-cyan); border-radius: 6px; padding: 14px 18px; margin-bottom: 18px;">
+                    <div style="font-size: 11px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px;">
+                        Executive Threat Assessment
+                    </div>
+                    <div style="font-size: 13.5px; line-height: 1.6; color: var(--text-main);">
+                        ${escapeHtml(rpt.executive_summary || 'Evaluation completed.')}
+                    </div>
+                </div>
+
+                ${seqHtml}
+                ${shapHtml}
+                ${playbookHtml}
+            `;
+        }
+
+        async function downloadPdfForReport(dataPayload) {
+            if (!dataPayload) {
+                alert('No active scan or dossier data available for PDF download.');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/export-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dataPayload)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    alert('[ERROR] PDF export failed: ' + (err.error || 'Server error.'));
+                    return;
+                }
+
+                const blob = await res.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                const rptId = dataPayload.report_id || 'SheildX_Threat_Report_' + Date.now();
+                a.download = rptId + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                alert('[NETWORK ERROR] Could not download PDF: ' + err.message);
+            }
+        }
+
+        function downloadActivePdfReport() {
+            if (!activeDossierData) {
+                alert('Please generate a Threat Dossier first.');
+                return;
+            }
+            downloadPdfForReport(activeDossierData);
+        }
+
+        function downloadUrlPdf() {
+            if (!currentUrlScanData) {
+                alert('Please run a Website URL scan first.');
+                return;
+            }
+            downloadPdfForReport(currentUrlScanData);
+        }
+
+        function downloadEmailPdf() {
+            if (!currentEmailScanData) {
+                alert('Please run an Email scan first.');
+                return;
+            }
+            downloadPdfForReport(currentEmailScanData);
+        }
+
+        function downloadQrPdf() {
+            if (!currentQrScanData) {
+                alert('Please decode and scan a QR code first.');
+                return;
+            }
+            downloadPdfForReport(currentQrScanData);
+        }
+
+        function closeReportModal() {
+            const modal = document.getElementById('report-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        // ====================================================================
+        // AI CYBERSECURITY LEARNING & MENTOR HUB IMPLEMENTATION
+        // ====================================================================
+        function openLearningHub() {
+            const modal = document.getElementById('learning-modal');
+            if (modal) {
+                modal.classList.add('active');
+                const inp = document.getElementById('learning-input');
+                if (inp) inp.focus();
+            }
+        }
+
+        function closeLearningModal() {
+            const modal = document.getElementById('learning-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        async function sendLearningChat() {
+            const input = document.getElementById('learning-input');
+            const chatBox = document.getElementById('learning-chat-box');
+            const btn = document.getElementById('learning-send-btn');
+            const question = (input ? input.value : '').trim();
+
+            if (!question) return;
+
+            chatBox.innerHTML += `
+                <div class="chat-bubble user">
+                    <strong>Your Question:</strong><br>${escapeHtml(question)}
+                </div>
+            `;
+            if (input) input.value = '';
+
+            const typingId = 'typing-learn-' + Date.now();
+            chatBox.innerHTML += `
+                <div class="chat-bubble agent" id="${typingId}">
+                    <span class="spinner"></span> Sheild-X Mentor consulting cybersecurity curriculum...
+                </div>
+            `;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            if (btn) btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/learning-chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        question: question,
+                        session_id: learningSessionId
+                    })
+                });
+
+                const data = await res.json();
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+
+                if (!res.ok || !data.success) {
+                    chatBox.innerHTML += `
+                        <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-warning);">
+                            <strong style="color: var(--sev-warning);">Mentor Notice:</strong><br>
+                            ${escapeHtml(data.error || 'The local AI mentor is offline. Please make sure Ollama is running.')}
+                        </div>
+                    `;
+                } else {
+                    learningSessionId = data.session_id || learningSessionId;
+                    chatBox.innerHTML += `
+                        <div class="chat-bubble agent">
+                            <strong style="color: var(--accent-cyan);">Sheild-X Cybersecurity Mentor:</strong><br>
+                            <div style="font-size: 13.5px; line-height: 1.6; margin-top: 4px;">${formatAiText(data.reply || '')}</div>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+                chatBox.innerHTML += `
+                    <div class="chat-bubble agent" style="border-left: 3px solid var(--sev-danger);">
+                        <strong style="color: var(--sev-danger);">Connection Error:</strong> Could not connect to /api/learning-chat.
+                    </div>
+                `;
+            } finally {
+                if (btn) btn.disabled = false;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                if (input) input.focus();
+            }
+        }
+
+        function quickAskLearning(questionText) {
+            const input = document.getElementById('learning-input');
+            if (input) {
+                input.value = questionText;
+                sendLearningChat();
+            }
+        }
+
+        // ====================================================================
+        // TABLE & TELEMETRY UPDATES
+        // ====================================================================
+        function prependFindingRow(findingTitle, subTarget, risk, isSafe) {
+            totalScans++;
+            if (!isSafe) totalThreats++;
+            findingsCount++;
+
+            const kpiScans = document.getElementById('kpi-scan-count');
+            if (kpiScans) kpiScans.textContent = totalScans + ' Scan(s)';
+            const kpiThreats = document.getElementById('kpi-threat-count');
+            if (kpiThreats) kpiThreats.textContent = totalThreats + ' Critical Threat(s) Blocked';
+            const kpiBadge = document.getElementById('findings-total-badge');
+            if (kpiBadge) kpiBadge.textContent = findingsCount;
+
+            const priority = Math.max(5, Math.min(99, Math.round(risk)));
+            let prioClass = 'prio-med';
+            let sevClass = 'low';
+            let sevText = 'Low';
+            let barColor = 'var(--sev-safe)';
+            let flagHtml = '<span style="color: var(--text-muted);">—</span>';
+            let riskLabel = 'Low';
+            let riskColor = '#6b7280';
+            let dashOffset = 35;
+            let rowClass = '';
+
+            if (risk >= 75) {
+                prioClass = 'prio-crit'; sevClass = 'crit'; sevText = 'Critical';
+                barColor = 'var(--sev-danger)'; flagHtml = '<span class="kev-badge">THREAT</span>';
+                riskLabel = 'Urgent'; riskColor = '#ffffff'; dashOffset = 4; rowClass = 'urgent-row';
+            } else if (risk >= 50) {
+                prioClass = 'prio-crit'; sevClass = 'high'; sevText = 'High';
+                barColor = 'var(--sev-danger)'; flagHtml = '<span class="kev-badge">THREAT</span>';
+                riskLabel = 'Urgent'; riskColor = '#ffffff'; dashOffset = 9; rowClass = 'urgent-row';
+            } else if (risk >= 25) {
+                prioClass = 'prio-high'; sevClass = 'med'; sevText = 'Medium';
+                barColor = 'var(--sev-warning)'; riskLabel = 'Needs Action'; riskColor = '#9ca3af'; dashOffset = 18;
+            }
+
+            const tbody = document.getElementById('findings-table-body');
+            if (!tbody) return;
+            const tr = document.createElement('tr');
+            if (rowClass) tr.className = rowClass;
+            tr.innerHTML = `
+                <td><span class="row-check"></span></td>
+                <td><span class="priority-num ${prioClass}">${priority}</span></td>
+                <td><span class="sev-box ${sevClass}">${sevText}</span></td>
+                <td>
+                    <div class="finding-name" title="${escapeHtml(findingTitle)}">${escapeHtml(findingTitle)}</div>
+                    <div class="finding-sub">${escapeHtml(subTarget)}</div>
+                </td>
+                <td>
+                    <div class="prob-bar-wrap">
+                        <div class="prob-bar-track"><div class="prob-bar-fill" style="width: ${Math.max(4, risk)}%; background: ${barColor};"></div></div>
+                        <div class="prob-val-text">${risk}%</div>
+                    </div>
+                </td>
+                <td>${flagHtml}</td>
+                <td>
+                    <div class="risk-gauge-cell">
+                        <svg width="32" height="18" viewBox="0 0 32 18">
+                            <path d="M3 16 A13 13 0 0 1 29 16" fill="none" stroke="#262b3d" stroke-width="4"/>
+                            <path d="M3 16 A13 13 0 0 1 29 16" fill="none" stroke="${barColor}" stroke-width="4" stroke-dasharray="41" stroke-dashoffset="${dashOffset}"/>
+                        </svg>
+                        <span style="color: ${riskColor};">${riskLabel}</span>
+                    </div>
+                </td>
+            `;
+            tbody.insertBefore(tr, tbody.firstChild);
+        }
+
+        function toggleFeatures() {
+            const grid = document.getElementById('feature-grid');
+            const icon = document.getElementById('toggle-icon');
+            if (!grid || !icon) return;
+            const hidden = grid.style.display === 'none' || grid.style.display === '';
+            grid.style.display = hidden ? 'grid' : 'none';
+            icon.textContent = hidden ? '[ COLLAPSE 30-VECTOR MATRIX ▲ ]' : '[ EXPAND 30-VECTOR MATRIX ▼ ]';
+        }
+
+        // ====================================================================
+        // SYSTEM HEALTH POLLER & INITIALIZATION
+        // ====================================================================
+        async function checkBackendAndAiStatus() {
+            try {
+                const res = await fetch('/api/ai-status');
+                if (res.ok) {
+                    const data = await res.json();
+                    const aiBadge = document.getElementById('backend-ai-badge');
+                    if (aiBadge) {
+                        if (data.ollama_available) {
+                            aiBadge.innerHTML = '<span class="pulse-dot" style="background:#22D3EE;"></span> AI ACTIVE: ' + (data.model_name || 'Qwen 2.5 3B');
+                            aiBadge.style.borderColor = 'var(--accent-cyan)';
+                            aiBadge.style.color = 'var(--accent-cyan)';
+                        } else {
+                            aiBadge.innerHTML = '<span class="pulse-dot" style="background:#F59E0B;"></span> AI STANDBY (HEURISTIC)';
+                            aiBadge.style.borderColor = 'var(--sev-warning)';
+                            aiBadge.style.color = 'var(--sev-warning)';
+                        }
+                    }
+                }
+            } catch (e) {
+                // Ignore offline poller error
+            }
+        }
+
+        // Modal backdrop and ESC keyboard handling
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeInvestigatorModal();
+                closeReportModal();
+                closeLearningModal();
+            }
+        });
+
+        document.querySelectorAll('.cyber-modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) {
+                    overlay.classList.remove('active');
+                }
+            });
+        });
+
+        // Initialize dropzone and status on DOM content loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            initQrDropzone();
+            checkBackendAndAiStatus();
+        });
+
+</script>
 </body>
 
 </html>
