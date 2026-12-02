@@ -4,7 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SHEILD-X // AI-Powered Cybersecurity & Threat Protection Platform</title>
+    <title>SHEILD-X // AI-Powered Cybersecurity &amp; Threat Protection Platform</title>
+    <link rel="icon" type="image/png" sizes="128x128" href="{{ url_for('static', filename='images/sheild-x-favicon.png') }}">
+    <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='images/sheild-x-favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/sheild-x-favicon.png') }}">
     <style>
         :root {
             /* Sheild-X Enterprise Modern Theme (Requested Palette) */
@@ -1826,6 +1829,143 @@
             border-color: var(--accent-cyan);
             box-shadow: 0 0 12px var(--accent-cyan-glow);
         }
+
+        /* Sheild-X Responsive Brand Logo & Landing Banner */
+        .nav-logo {
+            height: 44px;
+            width: auto;
+            max-width: 140px;
+            aspect-ratio: 3 / 2;
+            object-fit: contain;
+            display: block;
+            flex-shrink: 0;
+            filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.35));
+        }
+
+        .nav-brand-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 1.4px;
+            color: var(--text-main);
+        }
+
+        .hero-brand-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 28px;
+            background: radial-gradient(circle at 14% 50%, rgba(139, 92, 246, 0.18) 0%, rgba(20, 28, 47, 0.96) 58%, rgba(11, 16, 32, 0.98) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            border-top: 2px solid var(--sovereign-bright);
+            border-radius: 12px;
+            padding: 22px 28px;
+            margin-bottom: 24px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(139, 92, 246, 0.14);
+        }
+
+        .hero-brand-logo-wrap {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 10px;
+        }
+
+        .hero-brand-logo {
+            width: 240px;
+            max-width: 100%;
+            height: auto;
+            aspect-ratio: 3 / 2;
+            object-fit: contain;
+            display: block;
+            filter: drop-shadow(0 0 18px rgba(139, 92, 246, 0.38));
+        }
+
+        .hero-brand-copy {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .hero-brand-kicker {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: var(--sovereign-bright);
+            margin-bottom: 6px;
+        }
+
+        .hero-brand-title {
+            font-size: clamp(20px, 2.4vw, 27px);
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.25;
+            margin-bottom: 8px;
+        }
+
+        .hero-brand-desc {
+            font-size: 13.5px;
+            color: var(--text-muted);
+            line-height: 1.55;
+            margin-bottom: 14px;
+            max-width: 680px;
+        }
+
+        .hero-pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .hero-pill {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: var(--text-main);
+            background: rgba(139, 92, 246, 0.14);
+            border: 1px solid rgba(167, 139, 250, 0.35);
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        @media (max-width: 768px) {
+            .hero-brand-banner {
+                flex-direction: column;
+                text-align: center;
+                padding: 20px 18px;
+                gap: 16px;
+            }
+
+            .hero-brand-logo {
+                width: 200px;
+            }
+
+            .hero-pill-row {
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .navbar {
+                padding: 12px 16px;
+            }
+
+            .nav-brand {
+                font-size: 14px;
+                gap: 8px;
+            }
+
+            .nav-logo {
+                height: 36px;
+                max-width: 110px;
+            }
+
+            .hero-brand-logo {
+                width: 175px;
+            }
+        }
 </style>
 </head>
 
@@ -1837,11 +1977,8 @@
     <!-- Sticky Navigation Bar -->
     <nav class="navbar">
         <div class="nav-brand">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="2.2">
-                <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
-                <path d="M12 8v4m0 4h.01" stroke="#00e5ff" />
-            </svg>
-            SHEILD-X // SOC COMMAND CENTER
+            <img src="{{ url_for('static', filename='images/sheild-x-logo.png') }}" alt="Sheild-X Logo" class="nav-logo">
+            <span class="nav-brand-text">SHEILD-X // SOC COMMAND CENTER</span>
         </div>
         <div class="nav-links">
             <a href="#url-section">01. URL Scanner</a>
@@ -1867,6 +2004,27 @@
     </nav>
 
     <div class="main-container">
+
+        <!-- Sheild-X Hero Brand Identity Banner -->
+        <header class="hero-brand-banner">
+            <div class="hero-brand-logo-wrap">
+                <img src="{{ url_for('static', filename='images/sheild-x-logo.png') }}" alt="Sheild-X — Detect, Protect, Stay Safe" class="hero-brand-logo">
+            </div>
+            <div class="hero-brand-copy">
+                <span class="hero-brand-kicker">AI-Powered Cybersecurity &amp; Phishing Defense</span>
+                <h1 class="hero-brand-title">Sheild-X Cyber Command Center</h1>
+                <p class="hero-brand-desc">
+                    Real-time phishing classification powered by a 30-signal Random Forest engine, deterministic URL heuristics,
+                    SHAP feature attribution, and grounded AI threat investigation across websites, emails, and QR codes.
+                </p>
+                <div class="hero-pill-row">
+                    <span class="hero-pill">URL Threat Inspector</span>
+                    <span class="hero-pill">Email Forensics</span>
+                    <span class="hero-pill">QR Quishing Defense</span>
+                    <span class="hero-pill">Chrome MV3 Protection</span>
+                </div>
+            </div>
+        </header>
 
         <!-- Executive Telemetry Ribbon -->
         <div class="kpi-ribbon reveal-3d">
