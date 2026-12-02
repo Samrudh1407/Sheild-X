@@ -14,11 +14,16 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional, Tuple
 
-DB_PATH_DEFAULT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "phishguard.db")
+DB_PATH_DEFAULT = os.environ.get("SHEILDX_DB_PATH") or os.environ.get("PHISHGUARD_DB_PATH") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "phishguard.db"
+)
 
 
 def get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     path = db_path or DB_PATH_DEFAULT
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(path, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")

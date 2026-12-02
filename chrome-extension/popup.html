@@ -10,7 +10,7 @@
 
 <!-- ── Backend Offline Banner ── -->
 <div id="offline-banner" class="offline-banner hidden">
-  ⚠ Sheild-X backend offline — run: python app.py
+  <span id="offline-banner-text">⚠ Sheild-X backend offline — run: python app.py</span>
 </div>
 
 <!-- ── Header ── -->
@@ -51,6 +51,22 @@
     <input type="checkbox" id="realtime-toggle" checked>
     <span class="slider round"></span>
   </label>
+</div>
+
+<!-- ── Backend Environment Bar (Local Dev / Render Production) ── -->
+<div class="env-bar" id="env-bar">
+  <div class="env-row">
+    <span class="env-label">BACKEND</span>
+    <select id="env-select" class="env-select" title="Switch between Local Dev and Render Production">
+      <option value="development">Local Dev (127.0.0.1:5000)</option>
+      <option value="production">Render Cloud (HTTPS)</option>
+    </select>
+    <button type="button" id="env-edit-btn" class="env-edit-btn hidden" title="Configure Render HTTPS URL">Edit URL</button>
+  </div>
+  <div id="prod-url-drawer" class="prod-url-drawer hidden">
+    <input type="text" id="prod-url-input" class="pg-input env-url-input" placeholder="https://your-app.onrender.com" autocomplete="off" spellcheck="false">
+    <button type="button" id="prod-url-save" class="env-save-btn">Save</button>
+  </div>
 </div>
 
 <!-- ── Tab Navigation ── -->
@@ -187,6 +203,7 @@
   </div>
 </div>
 
+<script src="config.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

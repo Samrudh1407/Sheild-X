@@ -11,8 +11,24 @@
 
 'use strict';
 
-const BACKEND = 'http://127.0.0.1:5000';
-const SCAN_TIMEOUT_MS = 120000; // 120s — Ollama on CPU can take 60-90s
+const SCAN_TIMEOUT_MS = 120000; // 120s — handles Render cold start or local Ollama on CPU
+let _activeBackendUrl = 'http://127.0.0.1:5000';
+let _activeEnv = 'development';
+
+async function resolveBackendConfig() {
+  if (window.SHEILDX_CONFIG && typeof window.SHEILDX_CONFIG.getBackendSettings === 'function') {
+    const cfg = await window.SHEILDX_CONFIG.getBackendSettings();
+    _activeBackendUrl = cfg.backendUrl;
+    _activeEnv = cfg.environment;
+    return cfg;
+  }
+  return {
+    environment: 'development',
+    backendUrl: 'http://127.0.0.1:5000',
+    browserCheckTimeoutMs: 1200,
+    statusTimeoutMs: 3000,
+  };
+}
 
 // ══════════════════════════════════════════════════════════════
 // HELPERS
@@ -126,12 +142,21 @@ async function checkBackendStatus() {
   const backendDot  = document.getElementById('backend-dot');
   const aiDot       = document.getElementById('ai-dot');
   const offlineBanner = document.getElementById('offline-banner');
+  const offlineBannerText = document.getElementById('offline-banner-text');
+
+  const cfg = await resolveBackendConfig();
+  const backendBase = cfg.backendUrl;
 
   try {
-    const res = await fetchWithTimeout(`${BACKEND}/api/status`, { method: 'GET' }, 3000);
+    const res = await fetchWithTimeout(
+      `${backendBase}/api/status`,
+      { method: 'GET' },
+      cfg.statusTimeoutMs || 5000
+    );
     if (res.ok) {
       _isBackendOnline = true;
       backendDot.className = 'status-dot online';
+      backendDot.title = `Backend Online (${backendBase})`;
       hide(offlineBanner);
 
       chrome.storage.local.get({ realtimeProtectionEnabled: true }, (stored) => {
@@ -140,15 +165,19 @@ async function checkBackendStatus() {
 
       // Check AI status separately
       try {
-        const aiRes = await fetchWithTimeout(`${BACKEND}/api/ai-status`, { method: 'GET' }, 3000);
+        const aiRes = await fetchWithTimeout(
+          `${backendBase}/api/ai-status`,
+          { method: 'GET' },
+          cfg.statusTimeoutMs || 5000
+        );
         if (aiRes.ok) {
           const aiData = await aiRes.json();
           aiDot.className = aiData.available ? 'status-dot online' : 'status-dot partial';
-          aiDot.title = aiData.message || 'Ollama AI';
+          aiDot.title = aiData.message || 'AI Status';
         }
       } catch {
         aiDot.className = 'status-dot partial';
-        aiDot.title = 'Ollama unavailable (optional)';
+        aiDot.title = 'AI service optional (rule-based + SHAP active)';
       }
     } else {
       throw new Error('Backend returned non-OK');
@@ -157,10 +186,79 @@ async function checkBackendStatus() {
     _isBackendOnline = false;
     backendDot.className = 'status-dot offline';
     aiDot.className      = 'status-dot offline';
+    if (offlineBannerText) {
+      offlineBannerText.textContent = cfg.environment === 'production'
+        ? `⚠ Render backend unreachable or waking up (${backendBase})`
+        : '⚠ Local backend offline — run: python app.py';
+    }
     show(offlineBanner);
 
     chrome.storage.local.get({ realtimeProtectionEnabled: true }, (stored) => {
       updateProtectionUI(stored.realtimeProtectionEnabled, false);
+    });
+  }
+}
+
+function initEnvironmentSwitcher() {
+  const envSelect = document.getElementById('env-select');
+  const editBtn = document.getElementById('env-edit-btn');
+  const drawer = document.getElementById('prod-url-drawer');
+  const prodInput = document.getElementById('prod-url-input');
+  const prodSave = document.getElementById('prod-url-save');
+  if (!envSelect) return;
+
+  const syncDrawerVisibility = (envKey) => {
+    if (editBtn) {
+      if (envKey === 'production') show(editBtn);
+      else hide(editBtn);
+    }
+    if (drawer && envKey !== 'production') hide(drawer);
+  };
+
+  chrome.storage.local.get(
+    {
+      apiEnvironment: window.SHEILDX_CONFIG?.DEFAULT_ENVIRONMENT || 'development',
+      prodBackendUrl: window.SHEILDX_CONFIG?.ENVIRONMENTS?.production?.baseUrl || 'https://sheild-x.onrender.com',
+    },
+    (stored) => {
+      envSelect.value = stored.apiEnvironment === 'production' ? 'production' : 'development';
+      if (prodInput) prodInput.value = stored.prodBackendUrl || '';
+      syncDrawerVisibility(envSelect.value);
+    }
+  );
+
+  envSelect.addEventListener('change', () => {
+    const nextEnv = envSelect.value === 'production' ? 'production' : 'development';
+    syncDrawerVisibility(nextEnv);
+    chrome.storage.local.set({ apiEnvironment: nextEnv }, () => {
+      chrome.runtime.sendMessage({ type: 'CLEAR_URL_CACHE' });
+      checkBackendStatus();
+    });
+  });
+
+  if (editBtn && drawer) {
+    editBtn.addEventListener('click', () => {
+      drawer.classList.toggle('hidden');
+    });
+  }
+
+  if (prodSave && prodInput) {
+    prodSave.addEventListener('click', () => {
+      const normalized = window.SHEILDX_CONFIG?.normalizeBackendUrl(prodInput.value);
+      if (!normalized) {
+        prodInput.style.borderColor = '#ff2a54';
+        return;
+      }
+      prodInput.style.borderColor = '';
+      prodInput.value = normalized;
+      chrome.storage.local.set(
+        { apiEnvironment: 'production', prodBackendUrl: normalized },
+        () => {
+          hide(drawer);
+          chrome.runtime.sendMessage({ type: 'CLEAR_URL_CACHE' });
+          checkBackendStatus();
+        }
+      );
     });
   }
 }
@@ -232,8 +330,9 @@ async function scanUrl(url) {
 
   showLoading('Scanning URL…');
   try {
+    const cfg = await resolveBackendConfig();
     const res = await fetchWithTimeout(
-      `${BACKEND}/scan-url`,
+      `${cfg.backendUrl}/scan-url`,
       {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -253,8 +352,8 @@ async function scanUrl(url) {
   } catch (err) {
     hideLoading();
     showError(errEl, err.name === 'AbortError'
-      ? 'Scan timed out. The backend may be slow or offline.'
-      : 'Cannot reach backend. Make sure app.py is running on port 5000.');
+      ? 'Scan timed out. The backend may be waking up or offline.'
+      : `Cannot reach backend (${_activeBackendUrl}).`);
   }
 }
 
@@ -274,8 +373,9 @@ async function scanEmail(sender, subject, body) {
 
   showLoading('Analyzing email…');
   try {
+    const cfg = await resolveBackendConfig();
     const res = await fetchWithTimeout(
-      `${BACKEND}/scan-email`,
+      `${cfg.backendUrl}/scan-email`,
       {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -296,7 +396,7 @@ async function scanEmail(sender, subject, body) {
     hideLoading();
     showError(errEl, err.name === 'AbortError'
       ? 'Analysis timed out.'
-      : 'Cannot reach backend. Make sure app.py is running on port 5000.');
+      : `Cannot reach backend (${_activeBackendUrl}).`);
   }
 }
 
@@ -505,11 +605,13 @@ function renderResult(container, data) {
   openDashBtn.type = 'button';
   openDashBtn.style.cssText = 'width:100%; padding:8px 12px; font-size:11px; font-weight:700; background:#0c0919; border:1.5px solid #9d4edd; border-radius:4px; color:#c77dff; cursor:pointer; transition:all 0.2s;';
   setText(openDashBtn, '⚡ Open Full AI Command Center & Dossier');
-  openDashBtn.addEventListener('click', () => {
+  openDashBtn.addEventListener('click', async () => {
+    const cfg = await resolveBackendConfig();
+    const dashUrl = `${cfg.backendUrl}/`;
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-      chrome.tabs.create({ url: `${BACKEND}/` });
+      chrome.tabs.create({ url: dashUrl });
     } else {
-      window.open(`${BACKEND}/`, '_blank');
+      window.open(dashUrl, '_blank');
     }
   });
 
@@ -543,6 +645,7 @@ function initTabs() {
 document.addEventListener('DOMContentLoaded', () => {
   initTabs();
   initRealtimeProtectionToggle();
+  initEnvironmentSwitcher();
   checkBackendStatus();
   loadActiveTab();
 

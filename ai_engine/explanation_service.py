@@ -1,15 +1,21 @@
 """
-PhishGuard AI — Explanation Service
-Orchestrates ML scan results + local Ollama LLM to produce grounded threat explanations.
+PhishGuard AI / Sheild-X — Explanation Service
+Orchestrates ML scan results + configured AI providers (Gemini primary hosted,
+Groq optional secondary, Ollama local dev) to produce grounded threat explanations.
 
 Responsibilities:
   - Never modifies the original ML verdict, risk_score, or risk_flags.
   - Clearly labels AI output as interpretation, not verified evidence.
-  - Falls back to deterministic rule-based explanations when Ollama is offline.
+  - Redacts sensitive data and blocks private/internal URLs before external AI calls.
+  - Falls back to deterministic rule-based explanations when providers are offline.
   - Treats all scanned content as untrusted data.
 """
 
 from .ollama_client import check_ollama_available, generate_explanation, get_ollama_status
+from .gemini_client import check_gemini_available, generate_gemini_explanation
+from .groq_client import check_groq_available, generate_groq_explanation
+from .ai_router import select_provider_order, get_unified_ai_status
+from .privacy_guard import prepare_external_ai_inputs
 from .shap_engine import explain_prediction
 from .prompts import (
     SYSTEM_PROMPT,
@@ -17,6 +23,67 @@ from .prompts import (
     build_email_explanation_prompt,
     build_fallback_explanation,
 )
+
+_PROVIDER_SOURCE = {
+    "gemini": "gemini_api",
+    "groq": "groq_api",
+    "ollama": "local_ollama",
+}
+
+
+def _generate_with_provider(
+    provider: str,
+    prompt: str,
+    system_prompt: str,
+    scan_result: dict,
+):
+    """
+    Attempt explanation generation with a single configured provider.
+    Returns (success, text, active_model, blocked_reason).
+    """
+    if provider == "ollama":
+        # Preserve direct module-level ollama_client calls for local mode and existing unit mocks.
+        ollama_available, active_model = check_ollama_available()
+        if not (ollama_available and active_model):
+            return False, "", None, ""
+        success, ai_text = generate_explanation(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            model=active_model,
+        )
+        return bool(success and ai_text), ai_text, active_model, ""
+
+    allowed, safe_prompt, safe_system_prompt, block_reason = prepare_external_ai_inputs(
+        prompt=prompt,
+        system_prompt=system_prompt,
+        scan_result=scan_result,
+    )
+    if not allowed:
+        return False, "", None, block_reason
+
+    if provider == "gemini":
+        available, active_model = check_gemini_available()
+        if not (available and active_model):
+            return False, "", None, ""
+        success, ai_text = generate_gemini_explanation(
+            prompt=safe_prompt,
+            system_prompt=safe_system_prompt,
+            model=active_model,
+        )
+        return bool(success and ai_text), ai_text, active_model, ""
+
+    if provider == "groq":
+        available, active_model = check_groq_available()
+        if not (available and active_model):
+            return False, "", None, ""
+        success, ai_text = generate_groq_explanation(
+            prompt=safe_prompt,
+            system_prompt=safe_system_prompt,
+            model=active_model,
+        )
+        return bool(success and ai_text), ai_text, active_model, ""
+
+    return False, "", None, ""
 
 
 def explain_scan_result(scan_result: dict) -> dict:
@@ -42,23 +109,26 @@ def explain_scan_result(scan_result: dict) -> dict:
     else:
         prompt = build_url_explanation_prompt(result)
 
-    # Attempt local Ollama inference
-    ollama_available, active_model = check_ollama_available()
-
-    if ollama_available and active_model:
-        success, ai_text = generate_explanation(
+    # Attempt configured providers in priority order
+    privacy_block_reason = ""
+    for provider in select_provider_order():
+        success, ai_text, active_model, blocked_reason = _generate_with_provider(
+            provider=provider,
             prompt=prompt,
             system_prompt=SYSTEM_PROMPT,
-            model=active_model,
+            scan_result=result,
         )
+        if blocked_reason:
+            privacy_block_reason = blocked_reason
         if success and ai_text:
             result["ai_explanation"] = ai_text
             result["ai_available"]   = True
             result["ai_model"]       = active_model
-            result["ai_source"]      = "local_ollama"
+            result["ai_provider"]    = provider
+            result["ai_source"]      = _PROVIDER_SOURCE.get(provider, provider)
             result["ai_disclaimer"]  = (
                 "AI-generated interpretation based on scan evidence. "
-                "Not a substitute for professional security advice."
+                "Security verdicts remain determined solely by the Random Forest and heuristic engines."
             )
             return result
 
@@ -66,14 +136,21 @@ def explain_scan_result(scan_result: dict) -> dict:
     result["ai_explanation"] = build_fallback_explanation(scan_result, mode=mode)
     result["ai_available"]   = False
     result["ai_model"]       = None
+    result["ai_provider"]    = "none"
     result["ai_source"]      = "rule_based_fallback"
-    result["ai_disclaimer"]  = (
-        "Rule-based explanation (Ollama unavailable). "
-        "Install Ollama and pull qwen2.5:3b for AI-generated explanations."
-    )
+    if privacy_block_reason:
+        result["ai_disclaimer"] = (
+            f"Rule-based explanation ({privacy_block_reason}; "
+            "configure local Ollama for on-device private explanations)."
+        )
+    else:
+        result["ai_disclaimer"] = (
+            "Rule-based explanation (AI providers unavailable). "
+            "Configure GEMINI_API_KEY in hosted environments or local Ollama (qwen2.5:3b) for AI explanations."
+        )
     return result
 
 
 def get_ai_status() -> dict:
-    """Expose Ollama health status for the /api/ai-status Flask endpoint."""
-    return get_ollama_status()
+    """Expose unified AI provider health status for /api/ai-status without exposing secrets."""
+    return get_unified_ai_status(ollama_checker=check_ollama_available)

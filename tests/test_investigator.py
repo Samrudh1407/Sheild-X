@@ -4,6 +4,7 @@ Tests investigation mode, multi-turn dialogue, prompt sanitization, context isol
 learning mode, and API endpoints.
 """
 
+import os
 import unittest
 from unittest.mock import patch
 
@@ -55,6 +56,21 @@ class TestThreatInvestigatorCore(unittest.TestCase):
     """Test session creation, chat turns, and deterministic fallbacks."""
 
     def setUp(self):
+        self._env_patch = patch.dict(
+            os.environ,
+            {
+                "AI_ENABLED": "true",
+                "AI_PROVIDER": "auto",
+                "FLASK_ENV": "development",
+                "RENDER": "",
+                "GEMINI_API_KEY": "",
+                "GROQ_API_KEY": "",
+            },
+            clear=False,
+        )
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+
         self.sample_phish_scan = {
             "url": "http://paypal-verification-account.xyz/login",
             "verdict": "Phishing",
@@ -108,6 +124,20 @@ class TestInvestigatorAPI(unittest.TestCase):
     """Test Flask HTTP endpoints for investigator and learning mode."""
 
     def setUp(self):
+        self._env_patch = patch.dict(
+            os.environ,
+            {
+                "AI_ENABLED": "true",
+                "AI_PROVIDER": "auto",
+                "FLASK_ENV": "development",
+                "RENDER": "",
+                "GEMINI_API_KEY": "",
+                "GROQ_API_KEY": "",
+            },
+            clear=False,
+        )
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
         self.client = app.test_client()
 
     @patch("ai_engine.threat_investigator.check_ollama_available", return_value=(False, None))

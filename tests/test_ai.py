@@ -173,6 +173,24 @@ class TestExplanationService(unittest.TestCase):
       (correct: this test requires a real Ollama response)
     """
 
+    # ── Environment isolation so local .env keys never affect offline tests ──
+
+    def setUp(self):
+        self._env_patch = patch.dict(
+            os.environ,
+            {
+                "AI_ENABLED": "true",
+                "AI_PROVIDER": "auto",
+                "FLASK_ENV": "development",
+                "RENDER": "",
+                "GEMINI_API_KEY": "",
+                "GROQ_API_KEY": "",
+            },
+            clear=False,
+        )
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+
     # ── Tests that mock Ollama (always fast, always run) ──
 
     @patch('ai_engine.explanation_service.check_ollama_available', return_value=(False, None))

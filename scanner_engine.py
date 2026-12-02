@@ -12,6 +12,13 @@ import urllib.error
 from email.utils import parseaddr
 import pandas as pd
 
+from security_utils import (
+    SSRFBlockedError,
+    resolve_and_validate_host,
+    safe_ssl_connect,
+    safe_urlopen,
+)
+
 
 # ==============================================================================
 # 1. THREAT INTELLIGENCE SIGNATURES, BRANDS & HIGH-RISK TLDS
@@ -420,31 +427,31 @@ def check_brand_spoofing(clean_domain: str, full_url_lower: str = ""):
 
 def inspect_ssl_certificate(hostname: str, port: int = 443):
     """
-    Connects via raw TLS socket to verify SSL certificate validity, issuer authority,
-    and certificate age in days.
+    Connects via SSRF-safe, DNS-pinned TLS socket to verify SSL certificate validity,
+    issuer authority, and certificate age in days.
     Returns: (cert_valid, cert_age_days, issuer_org, error_reason)
     """
     try:
-        ctx = ssl.create_default_context()
-        with socket.create_connection((hostname, port), timeout=2.0) as sock:
-            with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
-                cert = ssock.getpeercert()
-                if not cert:
-                    return False, 0, "", "Empty SSL certificate returned"
+        with safe_ssl_connect(hostname, port=port, timeout=2.0) as ssock:
+            cert = ssock.getpeercert()
+            if not cert:
+                return False, 0, "", "Empty SSL certificate returned"
 
-                not_before_str = cert.get("notBefore", "")
-                cert_age_days = 0
-                if not_before_str:
-                    # Format: 'Oct 25 00:00:00 2026 GMT'
-                    nb_dt = datetime.strptime(not_before_str, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
-                    cert_age_days = max(0, (datetime.now(timezone.utc) - nb_dt).days)
+            not_before_str = cert.get("notBefore", "")
+            cert_age_days = 0
+            if not_before_str:
+                # Format: 'Oct 25 00:00:00 2026 GMT'
+                nb_dt = datetime.strptime(not_before_str, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+                cert_age_days = max(0, (datetime.now(timezone.utc) - nb_dt).days)
 
-                issuer_org = ""
-                for item in cert.get("issuer", ()):
-                    for k, v in item:
-                        if k == "organizationName":
-                            issuer_org = v
-                return True, cert_age_days, issuer_org, None
+            issuer_org = ""
+            for item in cert.get("issuer", ()):
+                for k, v in item:
+                    if k == "organizationName":
+                        issuer_org = v
+            return True, cert_age_days, issuer_org, None
+    except SSRFBlockedError as e:
+        return False, 0, "", str(e)
     except ssl.SSLCertVerificationError as e:
         return False, 0, "", f"SSL Certificate verification failed ({getattr(e, 'verify_message', 'untrusted cert')})"
     except ssl.SSLError as e:
@@ -622,10 +629,15 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     elif clean_domain and "." in clean_domain:
         if perform_http_fetch:
             try:
-                socket.setdefaulttimeout(1.5)
-                socket.gethostbyname(clean_domain)
-                dns_valid = True
-                safe_flags.append("Domain resolved to an active DNS record")
+                ssrf_ok, resolved_ip, ssrf_msg = resolve_and_validate_host(clean_domain)
+                if not ssrf_ok:
+                    dns_valid = False
+                    risk_flags.append(ssrf_msg)
+                elif resolved_ip:
+                    dns_valid = True
+                    safe_flags.append("Domain resolved to an active DNS record")
+                else:
+                    risk_flags.append("Domain failed DNS lookup (unregistered, non-existent, or taken-down phishing domain)")
             except Exception:
                 risk_flags.append("Domain failed DNS lookup (unregistered, non-existent, or taken-down phishing domain)")
         else:
@@ -723,14 +735,11 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
 
     if perform_http_fetch and dns_valid and not is_ip:
         try:
-            req = urllib.request.Request(
-                norm_url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36",
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-                }
-            )
-            with urllib.request.urlopen(req, timeout=2.5) as resp:
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            }
+            with safe_urlopen(norm_url, headers=headers, timeout=2.5, max_redirects=5) as resp:
                 http_status_ok = True
                 final_url = resp.geturl() or norm_url
                 final_host = (urlparse(final_url).hostname or "").lower()
@@ -740,6 +749,9 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
                 raw_bytes = resp.read(65000)
                 html_content = raw_bytes.decode("utf-8", errors="ignore")
                 miner.feed(html_content)
+        except SSRFBlockedError as e:
+            has_structural_anomaly = True
+            risk_flags.append(f"Blocked unsafe HTTP redirect or internal network target: {e}")
         except ssl.SSLError:
             ssl_invalid = True
             f8_https = -1
@@ -964,9 +976,8 @@ def verify_sender_domain_dns(domain: str) -> bool:
     if domain in FREE_EMAIL_PROVIDERS:
         return True
     try:
-        socket.setdefaulttimeout(1.5)
-        socket.gethostbyname(domain)
-        return True
+        ssrf_ok, resolved_ip, _ = resolve_and_validate_host(domain)
+        return bool(ssrf_ok and resolved_ip)
     except Exception:
         return False
 

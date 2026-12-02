@@ -10,7 +10,81 @@ import threading
 from typing import Dict, Any, Optional, Tuple
 
 from .ollama_client import check_ollama_available, generate_explanation
+from .gemini_client import check_gemini_available, generate_gemini_explanation
+from .groq_client import check_groq_available, generate_groq_explanation
+from .ai_router import select_provider_order
+from .privacy_guard import prepare_external_ai_inputs, redact_sensitive_text
 from .investigation_validator import sanitize_user_input, validate_scan_context
+
+_PROVIDER_SOURCE = {
+    "gemini": "gemini_api",
+    "groq": "groq_api",
+    "ollama": "local_ollama",
+}
+
+
+def _run_investigation_llm(
+    prompt: str,
+    system_prompt: str,
+    scan_context: Optional[Dict[str, Any]] = None,
+    timeout: int = 90,
+) -> Tuple[str, str, Optional[str]]:
+    """
+    Execute a threat investigation or learning-mode prompt via the configured AI router.
+    Returns (response_text, ai_source, ai_model).
+    """
+    for provider in select_provider_order():
+        if provider == "ollama":
+            ollama_ok, active_model = check_ollama_available()
+            if not (ollama_ok and active_model):
+                continue
+            success, text = generate_explanation(
+                prompt=prompt,
+                system_prompt=system_prompt,
+                model=active_model,
+                timeout=timeout,
+            )
+            if success and text:
+                return text, _PROVIDER_SOURCE["ollama"], active_model
+            continue
+
+        allowed, safe_prompt, safe_system_prompt, _ = prepare_external_ai_inputs(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            scan_result=scan_context,
+        )
+        if not allowed:
+            continue
+
+        if provider == "gemini":
+            available, active_model = check_gemini_available()
+            if not (available and active_model):
+                continue
+            success, text = generate_gemini_explanation(
+                prompt=safe_prompt,
+                system_prompt=safe_system_prompt,
+                model=active_model,
+                timeout=min(timeout, 30),
+                max_output_tokens=750,
+            )
+            if success and text:
+                return text, _PROVIDER_SOURCE["gemini"], active_model
+
+        elif provider == "groq":
+            available, active_model = check_groq_available()
+            if not (available and active_model):
+                continue
+            success, text = generate_groq_explanation(
+                prompt=safe_prompt,
+                system_prompt=safe_system_prompt,
+                model=active_model,
+                timeout=min(timeout, 25),
+                max_tokens=750,
+            )
+            if success and text:
+                return text, _PROVIDER_SOURCE["groq"], active_model
+
+    return "", "rule_based_fallback", None
 from .investigation_prompts import (
     INVESTIGATION_SYSTEM_PROMPT,
     LEARNING_SYSTEM_PROMPT,
@@ -59,28 +133,18 @@ def start_investigation(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     session_id = str(uuid.uuid4())
-    ollama_ok, active_model = check_ollama_available()
-
-    investigation_text = ""
-    ai_source = "rule_based_fallback"
-    ai_model = None
-
-    if ollama_ok and active_model:
-        prompt = build_investigation_initial_prompt(context)
-        success, text = generate_explanation(
-            prompt=prompt,
-            system_prompt=INVESTIGATION_SYSTEM_PROMPT,
-            model=active_model,
-            timeout=90
-        )
-        if success and text:
-            investigation_text = text
-            ai_source = "local_ollama"
-            ai_model = active_model
+    prompt = build_investigation_initial_prompt(context)
+    investigation_text, ai_source, ai_model = _run_investigation_llm(
+        prompt=prompt,
+        system_prompt=INVESTIGATION_SYSTEM_PROMPT,
+        scan_context=context,
+        timeout=90,
+    )
 
     if not investigation_text:
         investigation_text = build_fallback_investigation(context)
         ai_source = "rule_based_fallback"
+        ai_model = None
 
     # Store session state
     session_data = {
@@ -137,27 +201,18 @@ def chat_investigation(session_id: str, question: str) -> Dict[str, Any]:
     context = session.get("context", {})
     history = session.get("history", [])
 
-    ollama_ok, active_model = check_ollama_available()
-    reply_text = ""
-    ai_source = "rule_based_fallback"
-    ai_model = None
-
-    if ollama_ok and active_model:
-        prompt = build_investigation_chat_prompt(context, history, clean_q)
-        success, text = generate_explanation(
-            prompt=prompt,
-            system_prompt=INVESTIGATION_SYSTEM_PROMPT,
-            model=active_model,
-            timeout=90
-        )
-        if success and text:
-            reply_text = text
-            ai_source = "local_ollama"
-            ai_model = active_model
+    prompt = build_investigation_chat_prompt(context, history, clean_q)
+    reply_text, ai_source, ai_model = _run_investigation_llm(
+        prompt=prompt,
+        system_prompt=INVESTIGATION_SYSTEM_PROMPT,
+        scan_context=context,
+        timeout=90,
+    )
 
     if not reply_text:
         reply_text = build_fallback_chat_reply(context, clean_q)
         ai_source = "rule_based_fallback"
+        ai_model = None
 
     # Append to history
     with _SESSIONS_LOCK:
@@ -200,28 +255,18 @@ def chat_learning(session_id: Optional[str], question: str) -> Dict[str, Any]:
             _SESSIONS[session_id] = session
 
     history = session.get("history", [])
-    ollama_ok, active_model = check_ollama_available()
-
-    reply_text = ""
-    ai_source = "rule_based_fallback"
-    ai_model = None
-
-    if ollama_ok and active_model:
-        prompt = build_learning_chat_prompt(history, clean_q)
-        success, text = generate_explanation(
-            prompt=prompt,
-            system_prompt=LEARNING_SYSTEM_PROMPT,
-            model=active_model,
-            timeout=90
-        )
-        if success and text:
-            reply_text = text
-            ai_source = "local_ollama"
-            ai_model = active_model
+    prompt = build_learning_chat_prompt(history, clean_q)
+    reply_text, ai_source, ai_model = _run_investigation_llm(
+        prompt=prompt,
+        system_prompt=LEARNING_SYSTEM_PROMPT,
+        scan_context=None,
+        timeout=90,
+    )
 
     if not reply_text:
         reply_text = build_fallback_learning_reply(clean_q)
         ai_source = "rule_based_fallback"
+        ai_model = None
 
     with _SESSIONS_LOCK:
         session["last_activity"] = time.time()

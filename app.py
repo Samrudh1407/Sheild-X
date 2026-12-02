@@ -15,8 +15,7 @@ Architecture & Security:
 import os
 import sys
 import time
-import ipaddress
-import socket
+import threading
 import re
 import json
 import base64
@@ -24,7 +23,15 @@ import joblib
 from functools import wraps
 from collections import defaultdict
 from flask import Flask, render_template, request, jsonify, abort, Response
+from werkzeug.middleware.proxy_fix import ProxyFix
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(override=False)
+except ImportError:
+    pass
+
+from security_utils import validate_url_ssrf
 from scanner_engine import scan_url, analyze_email_content
 from ai_engine.explanation_service import explain_scan_result, get_ai_status
 from ai_engine.shap_engine import explain_prediction
@@ -71,9 +78,33 @@ def resource_path(relative_path: str) -> str:
     return os.path.join(base, relative_path)
 
 
+def _is_truthy(val: str) -> bool:
+    return str(val or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _safe_err(prefix: str, exc: Exception, limit: int = 160) -> str:
+    """Avoid leaking internal exception details in production responses."""
+    if IS_PRODUCTION:
+        return prefix
+    return f"{prefix}: {str(exc)[:limit]}"
+
+
+IS_RENDER = bool(os.environ.get("RENDER"))
+IS_PRODUCTION = (
+    os.environ.get("FLASK_ENV", "").strip().lower() == "production"
+    or os.environ.get("APP_ENV", "").strip().lower() == "production"
+    or IS_RENDER
+)
+
 app = Flask(__name__, template_folder=resource_path("templates"))
+# Disable Flask debug mode strictly in production
+app.config["DEBUG"] = False if IS_PRODUCTION else _is_truthy(os.environ.get("PHISHGUARD_DEBUG", "0"))
 # Max 16 MB upload to support EML files and QR images safely
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+
+# Respect reverse-proxy headers (X-Forwarded-For, X-Forwarded-Proto) on Render
+if IS_RENDER or _is_truthy(os.environ.get("TRUST_PROXY", "0")):
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 # Load model artifact
 try:
@@ -91,89 +122,16 @@ except Exception as _model_err:
 
 
 # ==============================================================================
-# SSRF PROTECTION & DNS REBINDING GUARD
+# SSRF PROTECTION & DNS REBINDING GUARD (delegates to security_utils.py)
 # ==============================================================================
-
-_BLOCKED_HOSTS = {
-    "169.254.169.254",          # AWS/GCP/Azure metadata
-    "metadata.google.internal",
-    "169.254.170.2",            # AWS ECS metadata
-}
-
-_BLOCKED_PREFIXES = ("169.254.",)
-
-_PRIVATE_NETWORKS = [
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("127.0.0.0/8"),
-    ipaddress.ip_network("::1/128"),
-    ipaddress.ip_network("fc00::/7"),
-    ipaddress.ip_network("fe80::/10"),
-    ipaddress.ip_network("169.254.0.0/16"),
-    ipaddress.ip_network("0.0.0.0/8"),
-    ipaddress.ip_network("100.64.0.0/10"),
-    ipaddress.ip_network("192.0.0.0/24"),
-    ipaddress.ip_network("224.0.0.0/4"),
-    ipaddress.ip_network("240.0.0.0/4"),
-]
-
 
 def _is_safe_url_for_fetch(url: str) -> tuple:
     """
     Returns (is_safe: bool, reason: str).
-    Rejects loopback, private, link-local, reserved, multicast IPs
-    and known cloud metadata endpoints. Allows only http/https.
+    Rejects loopback, private, link-local, reserved, multicast IPs, obfuscated
+    IP literals, and cloud metadata endpoints. Allows only http/https.
     """
-    url = url.strip()
-    scheme_match = re.match(r"^(https?)://", url, re.IGNORECASE)
-    if not scheme_match:
-        return False, "Only http:// and https:// URLs are supported."
-
-    try:
-        from urllib.parse import urlparse
-        parsed = urlparse(url if url.startswith(("http://", "https://")) else "http://" + url)
-        hostname = parsed.hostname or ""
-    except Exception:
-        return False, "Malformed URL — could not extract hostname."
-
-    if not hostname:
-        return False, "URL has no hostname."
-
-    if hostname.lower() in _BLOCKED_HOSTS:
-        return False, f"Access to {hostname} is blocked (metadata endpoint)."
-
-    for prefix in _BLOCKED_PREFIXES:
-        if hostname.startswith(prefix):
-            return False, f"Access to {hostname} is blocked (link-local)."
-
-    # Resolve hostname and check resolved IPs (mitigates DNS rebinding)
-    try:
-        socket.setdefaulttimeout(2.0)
-        results = socket.getaddrinfo(hostname, None)
-        for result in results:
-            ip_str = result[4][0]
-            try:
-                ip_obj = ipaddress.ip_address(ip_str)
-            except ValueError:
-                continue
-            if ip_obj.is_loopback:
-                return False, f"SSRF blocked: {hostname} resolves to loopback address."
-            if ip_obj.is_link_local:
-                return False, f"SSRF blocked: {hostname} resolves to link-local address."
-            if ip_obj.is_multicast:
-                return False, f"SSRF blocked: {hostname} resolves to multicast address."
-            if ip_obj.is_reserved:
-                return False, f"SSRF blocked: {hostname} resolves to reserved address."
-            for net in _PRIVATE_NETWORKS:
-                if ip_obj in net:
-                    return False, f"SSRF blocked: {hostname} resolves to private/internal address."
-    except socket.gaierror:
-        pass
-    except Exception:
-        pass
-
-    return True, "ok"
+    return validate_url_ssrf(url)
 
 
 # ==============================================================================
@@ -181,8 +139,9 @@ def _is_safe_url_for_fetch(url: str) -> tuple:
 # ==============================================================================
 
 _rate_store = defaultdict(list)
-_RATE_LIMIT  = 30   # requests
-_RATE_WINDOW = 60   # per 60 seconds
+_rate_lock  = threading.Lock()
+_RATE_LIMIT  = int(os.environ.get("RATE_LIMIT_REQUESTS", "30"))
+_RATE_WINDOW = int(os.environ.get("RATE_LIMIT_WINDOW_SECONDS", "60"))
 
 
 def _rate_limited(f):
@@ -190,31 +149,61 @@ def _rate_limited(f):
     def wrapper(*args, **kwargs):
         ip = request.remote_addr or "unknown"
         now = time.time()
-        _rate_store[ip] = [t for t in _rate_store[ip] if now - t < _RATE_WINDOW]
-        if len(_rate_store[ip]) >= _RATE_LIMIT:
-            return jsonify({"error": "Rate limit exceeded. Please wait before scanning again."}), 429
-        _rate_store[ip].append(now)
+        with _rate_lock:
+            _rate_store[ip] = [t for t in _rate_store[ip] if now - t < _RATE_WINDOW]
+            if len(_rate_store[ip]) >= _RATE_LIMIT:
+                return jsonify({"error": "Rate limit exceeded. Please wait before scanning again."}), 429
+            _rate_store[ip].append(now)
         return f(*args, **kwargs)
     return wrapper
 
 
-ALLOWED_ORIGINS = {
-    "http://localhost:5000",
-    "http://127.0.0.1:5000",
-    "chrome-extension://",
-}
+def _build_allowed_origins() -> set:
+    origins = {
+        "http://localhost:5000",
+        "http://127.0.0.1:5000",
+    }
+    render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_url:
+        origins.add(render_url)
+    extra = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+    for item in extra.split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned:
+            origins.add(cleaned)
+    return origins
+
+
+ALLOWED_ORIGINS = _build_allowed_origins()
+PINNED_EXTENSION_ID = os.environ.get("CHROME_EXTENSION_ID", "").strip()
+
+
+def _is_origin_allowed(origin: str) -> bool:
+    if not origin:
+        return True
+    if origin in _build_allowed_origins():
+        return True
+    if origin.startswith("chrome-extension://"):
+        if PINNED_EXTENSION_ID:
+            return origin == f"chrome-extension://{PINNED_EXTENSION_ID}"
+        return True
+    return False
 
 
 @app.after_request
 def apply_cors_and_security_headers(response):
     origin = request.headers.get("Origin", "")
-    if origin.startswith("chrome-extension://") or origin in ALLOWED_ORIGINS or not origin:
+    if _is_origin_allowed(origin):
         response.headers["Access-Control-Allow-Origin"]  = origin or "*"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        if origin:
+            response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"]  = "nosniff"
     response.headers["X-Frame-Options"]          = "DENY"
     response.headers["Referrer-Policy"]          = "no-referrer"
+    if request.is_secure or IS_PRODUCTION:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
@@ -263,15 +252,33 @@ def home():
 @app.route("/api/status", methods=["GET"])
 def api_status():
     """Health check endpoint: ML Model & Backend status."""
+    ai_info = get_ai_status()
     return jsonify({
         "status":      "ok",
         "model":       model_name or "unavailable",
         "model_ready": MODEL_LOADED,
+        "ai_enabled":  ai_info.get("enabled", True),
+        "ai_ready":    ai_info.get("available", False),
+        "ai_provider": ai_info.get("provider", "none"),
+        "ai_model":    ai_info.get("model"),
+        "environment": "production" if IS_PRODUCTION else "development",
         "version":     "2.0.0",
         "product":     "Sheild-X",
         "name":        "Sheild-X",
         "features":    ["url", "email", "qr", "shap", "rdap", "dns", "ssl", "feedback", "investigator", "threat_report", "browser_protection"]
     })
+
+
+@app.route("/health", methods=["GET"])
+@app.route("/healthz", methods=["GET"])
+def health_check():
+    """Lightweight Render/load-balancer health check endpoint."""
+    status_code = 200 if MODEL_LOADED else 503
+    return jsonify({
+        "status": "ok" if MODEL_LOADED else "degraded",
+        "model_ready": MODEL_LOADED,
+        "product": "Sheild-X",
+    }), status_code
 
 
 @app.route("/api/ai-status", methods=["GET"])
@@ -304,7 +311,7 @@ def handle_url_scan():
     try:
         result = scan_url(url, model, feature_names, perform_http_fetch=ssrf_safe)
     except Exception as e:
-        return jsonify({"error": f"Scan engine error: {str(e)[:200]}"}), 500
+        return jsonify({"error": _safe_err("Scan engine error", e, 200)}), 500
 
     # Enrich with SHAP explainability and Qwen LLM explanation
     try:
@@ -320,7 +327,7 @@ def handle_url_scan():
         if include_intel:
             result["domain_intel"] = analyze_domain_intelligence(url, is_ssrf_safe=ssrf_safe)
     except Exception as intel_err:
-        result["domain_intel"] = {"available": False, "error": str(intel_err)}
+        result["domain_intel"] = {"available": False, "error": _safe_err("Domain intelligence lookup unavailable", intel_err)}
 
     # Persist in SQLite audit database
     try:
@@ -366,7 +373,7 @@ def handle_email_scan():
     try:
         result = analyze_email_content(sender, subject, body, model, feature_names)
     except Exception as e:
-        return jsonify({"error": f"Email analysis error: {str(e)[:200]}"}), 500
+        return jsonify({"error": _safe_err("Email analysis error", e, 200)}), 500
 
     # Parse and enrich with RFC header authentication if headers supplied
     if raw_hdrs:
@@ -424,7 +431,7 @@ def handle_email_file_scan():
     try:
         eml_data = parse_eml_file_bytes(file_bytes)
     except Exception as e:
-        return jsonify({"error": f"Could not parse email file: {str(e)[:150]}"}), 400
+        return jsonify({"error": _safe_err("Could not parse email file", e, 150)}), 400
 
     sender = eml_data["sender"]
     subject = eml_data["subject"]
@@ -443,7 +450,7 @@ def handle_email_file_scan():
         result["recipient"] = eml_data.get("recipient", "")
         result["date"] = eml_data.get("date", "")
     except Exception as e:
-        return jsonify({"error": f"Email forensics error: {str(e)[:200]}"}), 500
+        return jsonify({"error": _safe_err("Email forensics error", e, 200)}), 500
 
     try:
         result = explain_scan_result(result)
@@ -635,6 +642,9 @@ def handle_browser_check():
             "is_safe": False
         })
 
+    if not MODEL_LOADED:
+        return jsonify({"verdict": "Model Unavailable", "blocked": False, "risk_score": 0.0, "error": "ML model is not loaded."}), 503
+
     try:
         # Perform fast static analysis without full network DOM rendering
         result = scan_url(url, model, feature_names, perform_http_fetch=False)
@@ -650,7 +660,7 @@ def handle_browser_check():
             "blocked": (not is_safe) and (score >= 60.0)
         })
     except Exception as e:
-        return jsonify({"verdict": "Check Error", "blocked": False, "error": str(e)[:100]})
+        return jsonify({"verdict": "Check Error", "blocked": False, "error": _safe_err("Browser check failed", e, 100)})
 
 
 # ==============================================================================
@@ -949,7 +959,7 @@ def handle_export_pdf():
             }
         )
     except Exception as e:
-        return jsonify({"error": f"Failed to generate PDF report: {str(e)[:150]}"}), 500
+        return jsonify({"error": _safe_err("Failed to generate PDF report", e, 150)}), 500
 
 
 
@@ -992,7 +1002,9 @@ def server_error(e):
 # ==============================================================================
 
 if __name__ == "__main__":
-    debug_mode = os.environ.get("PHISHGUARD_DEBUG", "0") == "1"
-    port = int(os.environ.get("PHISHGUARD_PORT", "5000"))
-    print(f"[Sheild-X] Starting on http://127.0.0.1:{port}  debug={debug_mode}")
-    app.run(host="127.0.0.1", port=port, debug=debug_mode, use_reloader=False)
+    debug_mode = False if IS_PRODUCTION else _is_truthy(os.environ.get("PHISHGUARD_DEBUG", "0"))
+    port = int(os.environ.get("PORT") or os.environ.get("PHISHGUARD_PORT", "5000"))
+    default_host = "0.0.0.0" if (os.environ.get("PORT") or IS_PRODUCTION) else "127.0.0.1"
+    host = os.environ.get("HOST", default_host)
+    print(f"[Sheild-X] Starting on http://{host}:{port}  debug={debug_mode}  env={'production' if IS_PRODUCTION else 'development'}")
+    app.run(host=host, port=port, debug=debug_mode, use_reloader=False)

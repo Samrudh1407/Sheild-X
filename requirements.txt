@@ -1,7 +1,7 @@
 # ==============================================================================
 # SHEILD-X // PYTHON DEPENDENCY MANIFEST
 # Install: pip install -r requirements.txt
-# Tested on Python >= 3.10 (including Python 3.14)
+# Compatible with Python >= 3.10 and Render Linux production builds
 # ==============================================================================
 
 # ── Core Machine Learning & Data Processing ──
@@ -11,8 +11,9 @@ numpy>=1.24.0
 joblib>=1.3.0
 shap>=0.44.0
 
-# ── Web Framework & Networking ──
+# ── Web Framework, Production WSGI & Networking ──
 flask>=3.0.0
+gunicorn>=21.2.0
 dnspython>=2.4.0
 
 # ── Computer Vision & Quishing (QR Phishing) Defense ──
@@ -23,9 +24,14 @@ qrcode>=7.4.0
 # ── Threat Intelligence Dossier & PDF Compilation ──
 reportlab>=4.0.0
 
-# ── Desktop Window Wrapper (Optional) ──
-pywebview>=5.0.0
+# ── Desktop Window Wrapper (Windows local only; skipped on Render Linux) ──
+pywebview>=5.0.0; sys_platform == "win32"
 
-# ── Local Large Language Model Engine ──
-# Uses Ollama desktop daemon: https://ollama.ai (model: qwen2.5:3b)
-# ai_engine communicates via HTTP REST API (urllib.request) — zero proprietary cloud SDKs needed
+# ── Configuration & Environment Loading ──
+python-dotenv>=1.0.0
+
+# ── Hosted & Local AI Explanation Engines ──
+# Hosted primary: Google Gemini API (official google-genai SDK)
+# Hosted secondary: GroqCloud (REST via urllib.request)
+# Local development: Ollama + qwen2.5:3b (REST via urllib.request)
+google-genai>=1.0.0

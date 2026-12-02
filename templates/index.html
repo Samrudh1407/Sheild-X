@@ -2932,7 +2932,7 @@
                 }
             } catch (err) {
                 if (errBox) {
-                    errBox.textContent = '[NETWORK ERROR] Ensure Sheild-X backend server is running on http://127.0.0.1:5000.';
+                    errBox.textContent = `[NETWORK ERROR] Unable to reach Sheild-X backend server (${window.location.origin}).`;
                     errBox.style.display = 'block';
                 }
             } finally {
@@ -3116,7 +3116,7 @@
                 }
             } catch (err) {
                 if (errBox) {
-                    errBox.textContent = '[NETWORK ERROR] Ensure Sheild-X backend server is running on http://127.0.0.1:5000.';
+                    errBox.textContent = `[NETWORK ERROR] Unable to reach Sheild-X backend server (${window.location.origin}).`;
                     errBox.style.display = 'block';
                 }
             } finally {
@@ -4128,12 +4128,25 @@
                     const data = await res.json();
                     const aiBadge = document.getElementById('backend-ai-badge');
                     if (aiBadge) {
-                        if (data.ollama_available) {
-                            aiBadge.innerHTML = '<span class="pulse-dot" style="background:#22D3EE;"></span> AI ACTIVE: ' + (data.model_name || 'Qwen 2.5 3B');
+                        const dot = document.createElement('span');
+                        dot.className = 'pulse-dot';
+                        const isReady = Boolean(data.available || data.ollama_available);
+                        if (isReady) {
+                            dot.style.background = '#22D3EE';
+                            const providerLabel = (data.provider || 'ollama').toUpperCase();
+                            const modelLabel = data.model_name || data.model || 'Qwen 2.5 3B';
+                            aiBadge.replaceChildren(
+                                dot,
+                                document.createTextNode(' AI ACTIVE: ' + providerLabel + ' (' + modelLabel + ')')
+                            );
                             aiBadge.style.borderColor = 'var(--accent-cyan)';
                             aiBadge.style.color = 'var(--accent-cyan)';
                         } else {
-                            aiBadge.innerHTML = '<span class="pulse-dot" style="background:#F59E0B;"></span> AI STANDBY (HEURISTIC)';
+                            dot.style.background = '#F59E0B';
+                            aiBadge.replaceChildren(
+                                dot,
+                                document.createTextNode(' AI STANDBY (HEURISTIC)')
+                            );
                             aiBadge.style.borderColor = 'var(--sev-warning)';
                             aiBadge.style.color = 'var(--sev-warning)';
                         }

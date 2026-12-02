@@ -9,10 +9,14 @@ __pycache__/
 *.pyd
 *.so
 
-# Python Virtual Environments
+# Secrets & Environment Variables (NEVER commit .env or keys)
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Python Virtual Environments
 venv/
 .venv/
 ENV/
@@ -22,9 +26,16 @@ venv.bak/
 
 # Dynamic Databases, Session State & Runtime Artifacts
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 phishguard.db
+phishing_model_previous.pkl
+phishing_model_candidate.pkl
+
+# Temporary Browser / Automation Profiles
+temp_chrome_profile/
 
 # Test Caches & Coverage
 .pytest_cache/

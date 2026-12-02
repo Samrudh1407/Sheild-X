@@ -652,3 +652,57 @@ input:checked + .slider {
 input:checked + .slider:before {
   transform: translateX(17px);
 }
+
+/* ── Backend Environment Bar ── */
+.env-bar {
+  background: #0b0b12;
+  border-bottom: 1px solid var(--border);
+  padding: 7px 14px;
+}
+.env-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.env-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  color: var(--cyan);
+}
+.env-select {
+  flex: 1;
+  background: var(--card-inner);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  outline: none;
+}
+.env-select:focus { border-color: var(--purple-bright); }
+.env-edit-btn, .env-save-btn {
+  background: var(--purple-dim);
+  border: 1px solid var(--border);
+  color: var(--purple-bright);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.env-edit-btn:hover, .env-save-btn:hover {
+  background: var(--purple);
+  color: #fff;
+}
+.prod-url-drawer {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.env-url-input {
+  padding: 5px 8px !important;
+  font-size: 11px !important;
+}
