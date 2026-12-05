@@ -11,6 +11,7 @@ Protections enforced:
   6. Safe HTTP redirect handler (validates every redirect hop before following; caps max hops).
 """
 
+import errno
 import http.client
 import ipaddress
 import re
@@ -18,7 +19,7 @@ import socket
 import ssl
 import urllib.error
 import urllib.request
-from typing import Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
 
@@ -157,27 +158,242 @@ def _check_hostname_syntax(hostname: str) -> Tuple[bool, str]:
     return True, clean_host
 
 
-def resolve_and_validate_host(hostname: str, port: Optional[int] = None) -> Tuple[bool, Optional[str], str]:
+_HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?$", re.IGNORECASE)
+
+
+def _is_well_formed_fqdn(clean_host: str) -> bool:
+    """Validate structural hostname syntax (labels 1..63 chars, total <= 253, has TLD)."""
+    if not clean_host or len(clean_host) > 253 or "." not in clean_host:
+        return False
+    labels = clean_host.split(".")
+    if any(not label or len(label) > 63 for label in labels):
+        return False
+    return all(bool(_HOST_LABEL_RE.match(label)) for label in labels)
+
+
+def _probe_dns_with_dnspython(clean_host: str, timeout: float = 1.5) -> Dict[str, Any]:
     """
-    Resolve hostname once and validate EVERY returned IP against SSRF rules.
-    Returns (is_safe, pinned_ip_or_none, reason).
-    If DNS resolution fails (gaierror) for a syntactically public hostname,
-    returns (True, None, "ok") so scan_url can still classify the unregistered domain.
+    Distinguish NXDOMAIN vs DNS timeout vs temporary resolver failure vs network
+    unavailability when system getaddrinfo fails or raises socket.gaierror.
+    """
+    try:
+        import dns.exception
+        import dns.resolver
+    except ImportError:
+        return {
+            "ssrf_safe": True,
+            "status": "temp_failure",
+            "dns_valid": False,
+            "dns_uncertain": True,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": "DNS resolver unavailable and dnspython is not installed.",
+        }
+
+    try:
+        resolver = dns.resolver.Resolver(configure=True)
+        resolver.timeout = min(max(0.5, float(timeout)), 2.0)
+        resolver.lifetime = min(max(0.5, float(timeout)), 2.0)
+    except Exception as exc:
+        return {
+            "ssrf_safe": True,
+            "status": "temp_failure",
+            "dns_valid": False,
+            "dns_uncertain": True,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": f"Temporary DNS resolver configuration error: {type(exc).__name__}.",
+        }
+
+    collected_ips: List[str] = []
+    last_noanswer = False
+    for rtype in ("A", "AAAA"):
+        try:
+            answers = resolver.resolve(clean_host, rtype)
+            for ans in answers:
+                ip_text = ans.to_text().strip()
+                if ip_text:
+                    collected_ips.append(ip_text)
+        except dns.resolver.NXDOMAIN:
+            return {
+                "ssrf_safe": True,
+                "status": "nxdomain",
+                "dns_valid": False,
+                "dns_uncertain": False,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Domain does not exist in DNS (NXDOMAIN) for {clean_host}.",
+            }
+        except dns.resolver.NoAnswer:
+            last_noanswer = True
+            continue
+        except (dns.resolver.LifetimeTimeout, dns.exception.Timeout, TimeoutError):
+            return {
+                "ssrf_safe": True,
+                "status": "timeout",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"DNS lookup timed out for {clean_host}.",
+            }
+        except dns.resolver.NoNameservers:
+            return {
+                "ssrf_safe": True,
+                "status": "temp_failure",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Temporary DNS resolver failure (SERVFAIL / no nameservers) for {clean_host}.",
+            }
+        except OSError as exc:
+            net_errnos = {
+                getattr(errno, "ENETUNREACH", -1),
+                getattr(errno, "EHOSTUNREACH", -1),
+                getattr(errno, "ENETDOWN", -1),
+                getattr(errno, "ECONNREFUSED", -1),
+                10051, 10065, 10061, 10050,
+            }
+            if getattr(exc, "errno", None) in net_errnos:
+                return {
+                    "ssrf_safe": True,
+                    "status": "network_unavailable",
+                    "dns_valid": False,
+                    "dns_uncertain": True,
+                    "pinned_ip": None,
+                    "ips": [],
+                    "reason": f"Network connectivity unavailable during DNS lookup for {clean_host}.",
+                }
+            return {
+                "ssrf_safe": True,
+                "status": "temp_failure",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Temporary network/DNS failure ({type(exc).__name__}) for {clean_host}.",
+            }
+        except Exception as exc:
+            return {
+                "ssrf_safe": True,
+                "status": "temp_failure",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Temporary DNS error ({type(exc).__name__}) for {clean_host}.",
+            }
+
+    if collected_ips:
+        pinned_ip: Optional[str] = None
+        validated_ips: List[str] = []
+        for ip_str in collected_ips:
+            try:
+                ip_obj = ipaddress.ip_address(ip_str)
+            except ValueError:
+                continue
+            blocked, reason = is_blocked_ip(ip_obj)
+            if blocked:
+                return {
+                    "ssrf_safe": False,
+                    "status": "ssrf_blocked",
+                    "dns_valid": False,
+                    "dns_uncertain": False,
+                    "pinned_ip": None,
+                    "ips": [],
+                    "reason": f"SSRF blocked: {clean_host} resolves to {reason}.",
+                }
+            norm_ip = str(_unwrap_ip(ip_obj))
+            validated_ips.append(norm_ip)
+            if pinned_ip is None:
+                pinned_ip = norm_ip
+        if pinned_ip:
+            return {
+                "ssrf_safe": True,
+                "status": "resolved",
+                "dns_valid": True,
+                "dns_uncertain": False,
+                "pinned_ip": pinned_ip,
+                "ips": validated_ips,
+                "reason": "ok",
+            }
+
+    if last_noanswer:
+        return {
+            "ssrf_safe": True,
+            "status": "temp_failure",
+            "dns_valid": False,
+            "dns_uncertain": True,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": f"DNS returned no A/AAAA address records for {clean_host}.",
+        }
+
+    return {
+        "ssrf_safe": True,
+        "status": "temp_failure",
+        "dns_valid": False,
+        "dns_uncertain": True,
+        "pinned_ip": None,
+        "ips": [],
+        "reason": f"DNS lookup inconclusive for {clean_host}.",
+    }
+
+
+def classify_and_resolve_host(
+    hostname: str,
+    port: Optional[int] = None,
+    timeout: float = 2.0,
+) -> Dict[str, Any]:
+    """
+    Resolve a hostname once, validate every returned IP against SSRF rules, and
+    classify DNS outcomes cleanly into:
+      resolved | nxdomain | timeout | temp_failure | network_unavailable | ssrf_blocked | malformed
     """
     ok, host_or_err = _check_hostname_syntax(hostname)
     if not ok:
-        return False, None, host_or_err
+        return {
+            "ssrf_safe": False,
+            "status": "ssrf_blocked",
+            "dns_valid": False,
+            "dns_uncertain": False,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": host_or_err,
+        }
     clean_host = host_or_err
 
-    # If already an IP literal, we already validated it above
+    # If already an IP literal, _check_hostname_syntax has already verified it is public
     literal_ip = _parse_obfuscated_ip(clean_host)
     if literal_ip is not None:
-        return True, str(_unwrap_ip(literal_ip)), "ok"
+        norm_ip = str(_unwrap_ip(literal_ip))
+        return {
+            "ssrf_safe": True,
+            "status": "resolved",
+            "dns_valid": True,
+            "dns_uncertain": False,
+            "pinned_ip": norm_ip,
+            "ips": [norm_ip],
+            "reason": "ok",
+        }
+
+    if not _is_well_formed_fqdn(clean_host):
+        return {
+            "ssrf_safe": True,
+            "status": "malformed",
+            "dns_valid": False,
+            "dns_uncertain": False,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": f"Malformed domain hostname structure: {clean_host}.",
+        }
 
     try:
         target_port = port or 80
         results = socket.getaddrinfo(clean_host, target_port, type=socket.SOCK_STREAM)
         pinned_ip: Optional[str] = None
+        validated_ips: List[str] = []
         for result in results:
             ip_str = result[4][0].split("%")[0]
             try:
@@ -186,16 +402,115 @@ def resolve_and_validate_host(hostname: str, port: Optional[int] = None) -> Tupl
                 continue
             blocked, reason = is_blocked_ip(ip_obj)
             if blocked:
-                return False, None, f"SSRF blocked: {clean_host} resolves to {reason}."
+                return {
+                    "ssrf_safe": False,
+                    "status": "ssrf_blocked",
+                    "dns_valid": False,
+                    "dns_uncertain": False,
+                    "pinned_ip": None,
+                    "ips": [],
+                    "reason": f"SSRF blocked: {clean_host} resolves to {reason}.",
+                }
+            norm_ip = str(_unwrap_ip(ip_obj))
+            if norm_ip not in validated_ips:
+                validated_ips.append(norm_ip)
             if pinned_ip is None:
-                pinned_ip = str(_unwrap_ip(ip_obj))
-        return True, pinned_ip, "ok"
-    except socket.gaierror:
-        # Unregistered / non-existent public-looking domain: safe to pass to static/ML scanner,
-        # which marks dns_valid=False and does not perform an HTTP fetch.
-        return True, None, "ok"
+                pinned_ip = norm_ip
+        if pinned_ip:
+            return {
+                "ssrf_safe": True,
+                "status": "resolved",
+                "dns_valid": True,
+                "dns_uncertain": False,
+                "pinned_ip": pinned_ip,
+                "ips": validated_ips,
+                "reason": "ok",
+            }
+        return _probe_dns_with_dnspython(clean_host, timeout=timeout)
+    except socket.timeout:
+        return {
+            "ssrf_safe": True,
+            "status": "timeout",
+            "dns_valid": False,
+            "dns_uncertain": True,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": f"DNS lookup timed out for {clean_host}.",
+        }
+    except socket.gaierror as exc:
+        err_no = getattr(exc, "errno", None)
+        net_errnos = {
+            getattr(errno, "ENETUNREACH", -1),
+            getattr(errno, "EHOSTUNREACH", -1),
+            getattr(errno, "ENETDOWN", -1),
+            10051, 10065, 10050,
+        }
+        if err_no in net_errnos:
+            return {
+                "ssrf_safe": True,
+                "status": "network_unavailable",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Network connectivity unavailable during DNS lookup for {clean_host}.",
+            }
+        if err_no == getattr(socket, "EAI_AGAIN", -999):
+            return {
+                "ssrf_safe": True,
+                "status": "temp_failure",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Temporary DNS resolution failure (EAI_AGAIN) for {clean_host}.",
+            }
+        return _probe_dns_with_dnspython(clean_host, timeout=timeout)
+    except OSError as exc:
+        net_errnos = {
+            getattr(errno, "ENETUNREACH", -1),
+            getattr(errno, "EHOSTUNREACH", -1),
+            getattr(errno, "ENETDOWN", -1),
+            10051, 10065, 10050,
+        }
+        if getattr(exc, "errno", None) in net_errnos:
+            return {
+                "ssrf_safe": True,
+                "status": "network_unavailable",
+                "dns_valid": False,
+                "dns_uncertain": True,
+                "pinned_ip": None,
+                "ips": [],
+                "reason": f"Network connectivity unavailable during DNS lookup for {clean_host}.",
+            }
+        return {
+            "ssrf_safe": True,
+            "status": "temp_failure",
+            "dns_valid": False,
+            "dns_uncertain": True,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": f"Temporary OS resolver error ({type(exc).__name__}) for {clean_host}.",
+        }
     except Exception:
-        return False, None, "SSRF blocked: hostname validation failed."
+        return {
+            "ssrf_safe": False,
+            "status": "ssrf_blocked",
+            "dns_valid": False,
+            "dns_uncertain": False,
+            "pinned_ip": None,
+            "ips": [],
+            "reason": "SSRF blocked: hostname validation failed.",
+        }
+
+
+def resolve_and_validate_host(hostname: str, port: Optional[int] = None) -> Tuple[bool, Optional[str], str]:
+    """
+    Resolve hostname once and validate EVERY returned IP against SSRF rules.
+    Returns (is_safe, pinned_ip_or_none, reason).
+    """
+    info = classify_and_resolve_host(hostname, port=port)
+    return info["ssrf_safe"], info["pinned_ip"], ("ok" if info["ssrf_safe"] else info["reason"])
 
 
 def validate_url_ssrf(url: str) -> Tuple[bool, str]:
@@ -239,25 +554,75 @@ def validate_url_ssrf(url: str) -> Tuple[bool, str]:
 # DNS-PINNED HTTP/HTTPS CONNECTIONS & SAFE REDIRECT HANDLER
 # ==============================================================================
 
+def _connect_pinned_socket(
+    host: str,
+    port: int,
+    timeout: Optional[float],
+    source_address=None,
+) -> socket.socket:
+    """
+    Resolve host once via classify_and_resolve_host (blocking if ANY IP is private/unsafe),
+    then attempt TCP connection across only the validated public IPs (IPv4-first fallback).
+    Prevents DNS rebinding (TOCTOU) while avoiding dual-stack single-IPv6 blackholes.
+    """
+    info = classify_and_resolve_host(host, port=port)
+    if not info["ssrf_safe"]:
+        raise SSRFBlockedError(info["reason"])
+
+    candidate_ips = list(info.get("ips") or [])
+    if not candidate_ips and info.get("pinned_ip"):
+        candidate_ips = [info["pinned_ip"]]
+    if not candidate_ips:
+        raise socket.gaierror(f"DNS resolution failed for {host}")
+
+    # Prefer validated IPv4 before IPv6 for reliable dual-stack reachability
+    ordered_ips = sorted(
+        candidate_ips,
+        key=lambda ip_str: 0 if ":" not in ip_str else 1,
+    )
+    last_exc: Optional[Exception] = None
+    for idx, ip_str in enumerate(ordered_ips):
+        per_try_timeout = timeout
+        if isinstance(timeout, (int, float)) and len(ordered_ips) > 1 and idx == 0:
+            per_try_timeout = min(float(timeout), max(1.5, float(timeout) * 0.65))
+        try:
+            return socket.create_connection((ip_str, port), per_try_timeout, source_address)
+        except OSError as exc:
+            last_exc = exc
+            continue
+
+    if last_exc is not None:
+        raise last_exc
+    raise OSError(f"Failed to connect to validated IPs for {host}")
+
+
 class _PinnedHTTPConnection(http.client.HTTPConnection):
-    """HTTPConnection that resolves, validates against SSRF, and pins the IP on connect."""
+    """HTTPConnection that resolves, validates against SSRF, and pins validated IPs on connect."""
 
     def connect(self):
-        safe, pinned_ip, reason = resolve_and_validate_host(self.host, self.port or 80)
-        if not safe or not pinned_ip:
-            raise SSRFBlockedError(reason if not safe else f"DNS resolution failed for {self.host}")
-        self.sock = socket.create_connection((pinned_ip, self.port or 80), self.timeout, self.source_address)
+        self.sock = _connect_pinned_socket(
+            self.host,
+            self.port or 80,
+            self.timeout,
+            self.source_address,
+        )
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPSConnection that pins the validated IP while preserving SNI/certificate validation."""
+    """HTTPSConnection that pins validated IPs while preserving SNI/certificate validation."""
 
     def connect(self):
-        safe, pinned_ip, reason = resolve_and_validate_host(self.host, self.port or 443)
-        if not safe or not pinned_ip:
-            raise SSRFBlockedError(reason if not safe else f"DNS resolution failed for {self.host}")
-        raw_sock = socket.create_connection((pinned_ip, self.port or 443), self.timeout, self.source_address)
-        self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+        raw_sock = _connect_pinned_socket(
+            self.host,
+            self.port or 443,
+            self.timeout,
+            self.source_address,
+        )
+        try:
+            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+        except Exception:
+            raw_sock.close()
+            raise
 
 
 class _PinnedHTTPHandler(urllib.request.HTTPHandler):

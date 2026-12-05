@@ -14,10 +14,21 @@ import pandas as pd
 
 from security_utils import (
     SSRFBlockedError,
+    classify_and_resolve_host,
     resolve_and_validate_host,
     safe_ssl_connect,
     safe_urlopen,
 )
+
+try:
+    import tldextract as _tldextract
+    _PSL_EXTRACTOR = _tldextract.TLDExtract(
+        suffix_list_urls=(),
+        cache_dir=None,
+        extra_suffixes=["invalid", "test", "example", "internal", "local", "onion"],
+    )
+except Exception:
+    _PSL_EXTRACTOR = None
 
 
 # ==============================================================================
@@ -210,14 +221,110 @@ SHORTENING_SERVICES = (
 
 TRUSTED_DOMAINS = {
     "google.com", "google.co.in", "youtube.com", "microsoft.com", "live.com",
-    "office.com", "apple.com", "icloud.com", "amazon.com", "amazon.in",
+    "office.com", "microsoftonline.com", "apple.com", "icloud.com", "amazon.com", "amazon.in",
     "github.com", "gitlab.com", "linkedin.com", "wikipedia.org", "cloudflare.com",
     "mozilla.org", "python.org", "stackoverflow.com", "sbi.co.in", "onlinesbi.sbi",
     "canarabank.com", "hdfcbank.com", "icicibank.com", "axisbank.com", "kotak.com",
     "npci.org.in", "gov.in", "nic.in", "ac.in", "edu", "facebook.com",
     "instagram.com", "whatsapp.com", "netflix.com", "paypal.com", "paytm.com",
+    "chatgpt.com", "openai.com",
     "phonepe.com", "razorpay.com", "uidai.gov.in", "incometax.gov.in"
 }
+
+# Known official Google Maps short-link hosts (reputation signal pending redirect check)
+GOOGLE_MAPS_SHORTLINK_HOSTS = {"maps.app.goo.gl"}
+# Official Google destinations that a legitimate Google Maps short-link may land on
+_GOOGLE_MAPS_REDIRECT_SUFFIXES = ("google.com", "google.co.in", "google.co.uk", "google.com.au")
+_UNTRUSTED_GOOGLE_USER_CONTENT_HOSTS = (
+    "sites.google.com", "storage.googleapis.com", "googleusercontent.com",
+    "appspot.com", "firebaseapp.com", "web.app", "script.google.com",
+)
+_COMMON_SERVICE_SUBDOMAINS = {
+    "www", "m", "mobile", "app", "api", "cdn", "static", "assets", "docs",
+    "help", "support", "status", "blog", "mail", "maps", "accounts", "login",
+    "signin", "auth", "sso", "portal", "cloud", "console", "developer",
+    "developers", "en", "us", "uk", "in", "web", "store", "shop", "news",
+}
+
+
+def analyze_hostname_structure(hostname: str) -> dict:
+    """
+    Separate hostname into PSL-aware suffix, registrable root domain, and
+    effective subdomain labels (ignoring benign leading 'www').
+    """
+    clean = (hostname or "").strip().lower().rstrip(".")
+    if not clean:
+        return {
+            "clean_host": "",
+            "registered_domain": "",
+            "domain_label": "",
+            "suffix": "",
+            "subdomain": "",
+            "subdomain_labels": [],
+            "effective_labels": [],
+        }
+
+    if _PSL_EXTRACTOR is not None:
+        ext = _PSL_EXTRACTOR(clean)
+        suffix = (ext.suffix or "").lower()
+        dom = (ext.domain or "").lower()
+        sub = (ext.subdomain or "").lower()
+        registered = f"{dom}.{suffix}" if (dom and suffix) else (dom or clean)
+    else:
+        parts = [p for p in clean.split(".") if p]
+        two_part = {"co.uk", "co.in", "com.au", "gov.in", "ac.in", "org.uk"}
+        if len(parts) >= 3 and ".".join(parts[-2:]) in two_part:
+            suffix = ".".join(parts[-2:])
+            dom = parts[-3]
+            sub = ".".join(parts[:-3])
+        elif len(parts) >= 2:
+            suffix = parts[-1]
+            dom = parts[-2]
+            sub = ".".join(parts[:-2])
+        else:
+            suffix = ""
+            dom = clean
+            sub = ""
+        registered = f"{dom}.{suffix}" if suffix else dom
+
+    sub_labels = [lbl for lbl in sub.split(".") if lbl]
+    eff_labels = sub_labels[1:] if (sub_labels and sub_labels[0] == "www") else list(sub_labels)
+
+    return {
+        "clean_host": clean,
+        "registered_domain": registered,
+        "domain_label": dom,
+        "suffix": suffix,
+        "subdomain": sub,
+        "subdomain_labels": sub_labels,
+        "effective_labels": eff_labels,
+    }
+
+
+def is_google_maps_shortlink(clean_domain: str, path: str = "") -> bool:
+    """Return True only for official Google Maps short-link URLs."""
+    host = (clean_domain or "").lower().rstrip(".")
+    if host in GOOGLE_MAPS_SHORTLINK_HOSTS:
+        return True
+    if host == "goo.gl" and (path or "").lower().startswith("/maps"):
+        return True
+    return False
+
+
+def is_official_google_maps_destination(hostname: str) -> bool:
+    """
+    Return True if a redirect target is an authentic first-party Google property
+    rather than third-party user-hosted content or an external site.
+    """
+    host = (hostname or "").lower().rstrip(".")
+    if not host:
+        return False
+    if any(host == bad or host.endswith("." + bad) for bad in _UNTRUSTED_GOOGLE_USER_CONTENT_HOSTS):
+        return False
+    return any(
+        host == suf or host.endswith("." + suf)
+        for suf in _GOOGLE_MAPS_REDIRECT_SUFFIXES
+    ) or bool(re.match(r"^(?:www|maps|consent)\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$", host))
 
 
 # ==============================================================================
@@ -461,28 +568,121 @@ def inspect_ssl_certificate(hostname: str, port: int = 443):
 
 
 # ==============================================================================
+# 3B. TRAINING-DISTRIBUTION FEATURE DOMAIN & SAFE IMPUTATION METADATA
+# Validated directly against phishing.csv (11,054 rows, 30 UCI features)
+# ==============================================================================
+
+FEATURE_VALID_VALUES = {
+    "UsingIP": (-1, 1),
+    "LongURL": (-1, 0, 1),
+    "ShortURL": (-1, 1),
+    "Symbol@": (-1, 1),
+    "Redirecting//": (-1, 1),
+    "PrefixSuffix-": (-1, 1),
+    "SubDomains": (-1, 0, 1),
+    "HTTPS": (-1, 0, 1),
+    "DomainRegLen": (-1, 1),
+    "Favicon": (-1, 1),
+    "NonStdPort": (-1, 1),
+    "HTTPSDomainURL": (-1, 1),
+    "RequestURL": (-1, 1),
+    "AnchorURL": (-1, 0, 1),
+    "LinksInScriptTags": (-1, 0, 1),
+    "ServerFormHandler": (-1, 0, 1),
+    "InfoEmail": (-1, 1),
+    "AbnormalURL": (-1, 1),
+    "WebsiteForwarding": (0, 1),
+    "StatusBarCust": (-1, 1),
+    "DisableRightClick": (-1, 1),
+    "UsingPopupWindow": (-1, 1),
+    "IframeRedirection": (-1, 1),
+    "AgeofDomain": (-1, 1),
+    "DNSRecording": (-1, 1),
+    "WebsiteTraffic": (-1, 0, 1),
+    "PageRank": (-1, 1),
+    "GoogleIndex": (-1, 1),
+    "LinksPointingToPage": (-1, 0, 1),
+    "StatsReport": (-1, 1),
+}
+
+# Dataset-derived modal defaults used strictly when runtime inspection is unavailable
+BINARY_FEATURE_TRAINING_MODES = {
+    "UsingIP": 1,
+    "ShortURL": 1,
+    "Symbol@": 1,
+    "Redirecting//": 1,
+    "PrefixSuffix-": -1,
+    "DomainRegLen": -1,
+    "Favicon": 1,
+    "NonStdPort": 1,
+    "HTTPSDomainURL": 1,
+    "RequestURL": 1,
+    "InfoEmail": 1,
+    "AbnormalURL": 1,
+    "WebsiteForwarding": 0,
+    "StatusBarCust": 1,
+    "DisableRightClick": 1,
+    "UsingPopupWindow": 1,
+    "IframeRedirection": 1,
+    "AgeofDomain": 1,
+    "DNSRecording": 1,
+    "PageRank": -1,
+    "GoogleIndex": 1,
+    "StatsReport": 1,
+}
+
+# Canonical order matching phishing_model.pkl feature_names (30 features)
+CANONICAL_FEATURE_ORDER = [
+    "UsingIP", "LongURL", "ShortURL", "Symbol@", "Redirecting//",
+    "PrefixSuffix-", "SubDomains", "HTTPS", "DomainRegLen", "Favicon",
+    "NonStdPort", "HTTPSDomainURL", "RequestURL", "AnchorURL", "LinksInScriptTags",
+    "ServerFormHandler", "InfoEmail", "AbnormalURL", "WebsiteForwarding", "StatusBarCust",
+    "DisableRightClick", "UsingPopupWindow", "IframeRedirection", "AgeofDomain", "DNSRecording",
+    "WebsiteTraffic", "PageRank", "GoogleIndex", "LinksPointingToPage", "StatsReport",
+]
+
+_BINARY_COUNTERFACTUAL_RANGE = (-1, 1)
+
+
+def find_out_of_distribution_features(features_dict: dict) -> list:
+    """Return any features whose supplied values fall outside phishing.csv's observed domain."""
+    invalid = []
+    for fname, valid_set in FEATURE_VALID_VALUES.items():
+        if fname in features_dict and features_dict[fname] not in valid_set:
+            invalid.append((fname, features_dict[fname], valid_set))
+    return invalid
+
+
+# ==============================================================================
 # 4. CORE 30-FEATURE UCI PHISHING VECTOR EXTRACTOR & DEEP MINER
 # ==============================================================================
 
-def extract_url_features(url: str, perform_http_fetch: bool = True):
+def extract_url_features_detailed(url: str, perform_http_fetch: bool = True):
     """
     Actively mines the URL, DNS, X.509 SSL certificate, and live HTML DOM
     to extract the exact 30 features matching phishing.csv:
     Values: 1 = Legitimate, 0 = Suspicious, -1 = Phishing
+
+    Returns: (features, risk_flags, safe_flags, scan_meta)
     """
     raw_url = url.strip()
     norm_url = normalize_url(raw_url)
     parsed = urlparse(norm_url)
 
-    clean_domain = (parsed.hostname or "").lower()
-    if clean_domain.startswith("www."):
-        clean_domain = clean_domain[4:]
+    raw_host = (parsed.hostname or "").lower().rstrip(".")
+    clean_domain = raw_host[4:] if raw_host.startswith("www.") else raw_host
+    host_info = analyze_hostname_structure(raw_host)
+    eff_sub_labels = host_info["effective_labels"]
+    reg_domain = host_info["registered_domain"]
 
     full_len = len(norm_url)
+    url_path = parsed.path or ""
     risk_flags = []
     safe_flags = []
 
-    # Check if domain is an verified major domain
+    is_maps_shortlink = is_google_maps_shortlink(clean_domain, url_path)
+
+    # Check if domain is a verified first-party domain (never includes free hosting)
     is_trusted = any(
         clean_domain == td or clean_domain.endswith("." + td)
         for td in TRUSTED_DOMAINS
@@ -498,12 +698,17 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
         risk_flags.append(f"Hosted on free cloud/tunneling subdomain ({clean_domain}) heavily abused for phishing")
 
     # Check Brand Impersonation / Typosquatting / Homographs
-    is_brand_spoof, spoofed_brand = (False, None) if is_trusted else check_brand_spoofing(clean_domain, norm_url.lower())
+    is_brand_spoof, spoofed_brand = (
+        (False, None) if (is_trusted or is_maps_shortlink)
+        else check_brand_spoofing(clean_domain, norm_url.lower())
+    )
     if is_brand_spoof:
         risk_flags.append(f"Brand impersonation / typosquatting detected: mimics {spoofed_brand}")
 
     # Check Abused Top-Level Domains (.xyz, .top, .tk, .online, .buzz, etc.)
-    tld = clean_domain.rsplit(".", 1)[-1] if "." in clean_domain else ""
+    tld = host_info["suffix"].rsplit(".", 1)[-1] if host_info["suffix"] else (
+        clean_domain.rsplit(".", 1)[-1] if "." in clean_domain else ""
+    )
     is_suspicious_tld = (tld in SUSPICIOUS_TLDS) and not is_trusted
     if is_suspicious_tld:
         risk_flags.append(f"Uses high-risk top-level domain (.{tld}) heavily associated with malicious sites")
@@ -513,14 +718,16 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     if is_punycode:
         risk_flags.append("IDN Punycode ('xn--') homograph encoding detected in domain name")
 
-    # Check Domain Randomness (Shannon Entropy) & Excessive Digit Count
-    primary_label = clean_domain.split(".")[0] if clean_domain else ""
+    # Check Domain Randomness (Shannon Entropy) & Excessive Digit Count on primary domain label
+    primary_label = host_info["domain_label"] or (clean_domain.split(".")[0] if clean_domain else "")
     digit_count = sum(c.isdigit() for c in primary_label)
     entropy = calculate_shannon_entropy(primary_label)
-    has_anomalous_host = ((digit_count >= 3) or (len(primary_label) >= 12 and entropy >= 3.65)) and not is_trusted
-    if digit_count >= 3 and not is_trusted:
+    has_anomalous_host = (
+        (digit_count >= 3) or (len(primary_label) >= 12 and entropy >= 3.65)
+    ) and not is_trusted and not is_maps_shortlink
+    if digit_count >= 3 and not is_trusted and not is_maps_shortlink:
         risk_flags.append(f"Domain contains abnormal numeric sequence ({digit_count} digits)")
-    elif len(primary_label) >= 12 and entropy >= 3.65 and not is_trusted:
+    elif len(primary_label) >= 12 and entropy >= 3.65 and not is_trusted and not is_maps_shortlink:
         risk_flags.append(f"High character randomness/entropy ({entropy:.2f} bits) indicative of generated domain")
 
     # ------------------------------------------------------------------
@@ -553,9 +760,13 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
         risk_flags.append(f"Abnormally long URL ({full_len} chars) used to obscure destination")
 
     # ------------------------------------------------------------------
-    # Feature 3: ShortURL
+    # Feature 3: ShortURL (Strictly binary {-1, 1} in phishing.csv)
     # ------------------------------------------------------------------
-    if re.search(SHORTENING_SERVICES, clean_domain, re.IGNORECASE):
+    if is_maps_shortlink:
+        # Keep ShortURL in {-1, 1} (never OOD 0); handle Maps shortlink state via scan_meta
+        f3_short = 1
+        safe_flags.append("Recognized official Google Maps short-link hostname (redirect inspection required)")
+    elif re.search(SHORTENING_SERVICES, clean_domain, re.IGNORECASE):
         f3_short = -1
         risk_flags.append("Uses URL shortening service to hide true destination")
     else:
@@ -582,25 +793,46 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     # ------------------------------------------------------------------
     # Feature 6: PrefixSuffix -
     # ------------------------------------------------------------------
-    if ("-" in clean_domain or is_punycode) and not is_ip:
+    if ("-" in clean_domain or is_punycode) and not is_ip and not is_trusted:
         f6_dash = -1
         risk_flags.append(f"Hyphenated domain ({clean_domain}) commonly used in lookalike phishing URLs")
     else:
         f6_dash = 1
 
     # ------------------------------------------------------------------
-    # Feature 7: SubDomains
+    # Feature 7: SubDomains (PSL-aware + deceptive label inspection)
     # ------------------------------------------------------------------
-    dot_count = clean_domain.count(".")
-    if re.search(r"\.(co|ac|gov|org|net|edu|com)\.[a-z]{2}$", clean_domain):
-        dot_count -= 1
-    if is_ip or dot_count >= 3:
+    sub_keyword_hits = [
+        lbl for lbl in eff_sub_labels
+        if any(kw in lbl for kw in PHISHING_DOMAIN_KEYWORDS)
+    ]
+    has_deceptive_subdomain = bool(
+        eff_sub_labels and not is_trusted and not is_maps_shortlink and (
+            sub_keyword_hits
+            or is_brand_spoof
+            or any("-" in lbl and lbl not in _COMMON_SERVICE_SUBDOMAINS for lbl in eff_sub_labels)
+        )
+    )
+
+    if is_ip:
         f7_sub = -1
-        if not is_ip:
-            risk_flags.append("Excessive subdomain depth used to disguise root domain")
-    elif dot_count == 2:
+    elif is_maps_shortlink:
+        f7_sub = 1
+    elif is_trusted and not has_deceptive_subdomain:
+        f7_sub = 1
+    elif has_deceptive_subdomain and len(eff_sub_labels) >= 2:
+        f7_sub = -1
+        risk_flags.append(
+            f"Deceptive multi-level subdomain nesting ({'.'.join(eff_sub_labels)}) disguising root domain ({reg_domain})"
+        )
+    elif len(eff_sub_labels) >= 3:
+        f7_sub = -1
+        risk_flags.append(f"Excessive subdomain depth ({len(eff_sub_labels)} levels) used to disguise root domain")
+    elif has_deceptive_subdomain:
         f7_sub = 0
-        risk_flags.append("Multiple subdomains detected")
+        risk_flags.append(f"Suspicious deceptive subdomain label ({'.'.join(eff_sub_labels)})")
+    elif len(eff_sub_labels) == 2:
+        f7_sub = 0
     else:
         f7_sub = 1
 
@@ -611,8 +843,8 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     path_and_query = ((parsed.path or "") + " " + (parsed.query or "")).lower()
     path_keywords = [w for w in SUSPICIOUS_WORDS if w in path_and_query]
 
-    has_domain_phish_words = len(domain_keywords) > 0 and not is_trusted
-    has_path_phish_words = len(path_keywords) > 0 and not is_trusted
+    has_domain_phish_words = len(domain_keywords) > 0 and not is_trusted and not is_maps_shortlink
+    has_path_phish_words = len(path_keywords) > 0 and not is_trusted and not is_maps_shortlink
 
     if has_domain_phish_words:
         risk_flags.append(f"High-risk phishing keywords inside domain name: {', '.join(domain_keywords[:3])}")
@@ -620,29 +852,44 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
         risk_flags.append(f"Sensitive credential/action keywords in URL path: {', '.join(path_keywords[:3])}")
 
     # ------------------------------------------------------------------
-    # Live DNS Lookup (Feature 25: DNSRecord)
+    # Live DNS Lookup (Feature 25: DNSRecord — 7-state classification)
     # ------------------------------------------------------------------
     dns_valid = False
+    dns_uncertain = False
+    dns_status = "skipped"
+    dns_note = ""
+
     if is_ip:
         dns_valid = False
+        dns_status = "raw_ip"
         risk_flags.append("Raw IP host lacks domain registration and standard DNS identity")
     elif clean_domain and "." in clean_domain:
         if perform_http_fetch:
-            try:
-                ssrf_ok, resolved_ip, ssrf_msg = resolve_and_validate_host(clean_domain)
-                if not ssrf_ok:
-                    dns_valid = False
-                    risk_flags.append(ssrf_msg)
-                elif resolved_ip:
-                    dns_valid = True
-                    safe_flags.append("Domain resolved to an active DNS record")
-                else:
-                    risk_flags.append("Domain failed DNS lookup (unregistered, non-existent, or taken-down phishing domain)")
-            except Exception:
-                risk_flags.append("Domain failed DNS lookup (unregistered, non-existent, or taken-down phishing domain)")
+            dns_info = classify_and_resolve_host(clean_domain)
+            dns_status = dns_info["status"]
+            dns_note = dns_info.get("reason", "")
+            if dns_status == "ssrf_blocked":
+                dns_valid = False
+                risk_flags.append(dns_note)
+            elif dns_status == "resolved":
+                dns_valid = True
+                safe_flags.append("Domain resolved to an active DNS record")
+            elif dns_status == "nxdomain":
+                dns_valid = False
+                risk_flags.append("Confirmed nonexistent domain (NXDOMAIN — unregistered or taken-down domain)")
+            elif dns_status == "malformed":
+                dns_valid = False
+                risk_flags.append("Malformed domain hostname structure")
+            else:
+                # timeout / temp_failure / network_unavailable -> preserve uncertainty cleanly
+                dns_valid = False
+                dns_uncertain = True
+                dns_note = dns_note or f"Live DNS lookup uncertain ({dns_status}); relying on independent signals"
         else:
-            dns_valid = True if is_trusted else False
+            dns_valid = True if (is_trusted or is_maps_shortlink) else False
+            dns_status = "skipped_fast_check"
     else:
+        dns_status = "malformed"
         risk_flags.append("Malformed domain hostname structure")
 
     # ------------------------------------------------------------------
@@ -655,11 +902,21 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     if not is_https:
         f8_https = -1
         risk_flags.append("Insecure HTTP protocol (no SSL/TLS encryption)")
+    elif is_maps_shortlink:
+        f8_https = 1
+        safe_flags.append("HTTPS scheme active on Google Maps short-link (destination verification pending)")
     elif is_trusted:
         f8_https = 1
-        safe_flags.append("Verified HTTPS with trusted enterprise certificate authority")
-    elif not dns_valid or is_ip:
+        if not dns_uncertain:
+            safe_flags.append("Verified HTTPS with trusted enterprise certificate authority")
+        else:
+            safe_flags.append("HTTPS transport verified (live DNS check inconclusive)")
+    elif is_ip or dns_status in ("nxdomain", "malformed", "ssrf_blocked"):
         f8_https = -1
+    elif dns_uncertain:
+        f8_https = -1 if (is_brand_spoof or is_suspicious_tld or has_domain_phish_words or is_free_hosting) else 0
+    elif not dns_valid:
+        f8_https = -1 if (is_brand_spoof or is_suspicious_tld or has_domain_phish_words or is_free_hosting) else 0
     else:
         if perform_http_fetch:
             cert_ok, cert_age_days, issuer_org, cert_err = inspect_ssl_certificate(clean_domain)
@@ -668,7 +925,6 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
                 f8_https = -1
                 risk_flags.append(cert_err or "Invalid or untrusted SSL certificate")
             elif cert_ok is True:
-                # In UCI dataset: HTTPS + Trusted + Age >= 365 days = 1; short-lived/new cert = 0 or -1
                 if is_brand_spoof or is_suspicious_tld or has_domain_phish_words or is_free_hosting:
                     f8_https = -1
                     risk_flags.append(f"Deceptive HTTPS using short-lived certificate ({issuer_org or 'DV Cert'}) on suspicious domain")
@@ -684,27 +940,68 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
             f8_https = -1 if (is_brand_spoof or is_suspicious_tld or has_domain_phish_words or is_free_hosting) else 0
 
     # ------------------------------------------------------------------
-    # Feature 9: DomainRegLen & Feature 24: AgeofDomain
+    # Feature 9: DomainRegLen (binary {-1, 1}),
+    # Feature 24: AgeofDomain (binary {-1, 1}),
+    # Feature 25: DNSRecording (binary {-1, 1})
+    # Never emit out-of-distribution 0 on binary {-1, 1} features.
+    # Track uncertainty explicitly in unavailable_binary_features.
     # ------------------------------------------------------------------
+    unavailable_binary_features = set()
+    unavailable_ternary_features = set()
+
+    if dns_uncertain:
+        unavailable_ternary_features.add("HTTPS")
+
     has_structural_anomaly = (
-        is_ip or not dns_valid or is_brand_spoof or is_suspicious_tld
+        is_ip or dns_status in ("nxdomain", "ssrf_blocked", "malformed")
+        or is_brand_spoof or is_suspicious_tld
         or is_free_hosting or has_domain_phish_words or has_path_phish_words
         or f6_dash == -1 or has_anomalous_host or ssl_invalid
     )
 
     if is_trusted:
-        f9_reglen, f24_age, f25_dns = 1, 1, 1
-        safe_flags.append("Verified established domain reputation")
-    elif not dns_valid or is_ip:
+        f9_reglen, f24_age = 1, 1
+        if dns_uncertain:
+            # Explicit DNS uncertainty; impute training mode (1) without fabricating positive DNS flag
+            f25_dns = BINARY_FEATURE_TRAINING_MODES["DNSRecording"]
+            unavailable_binary_features.add("DNSRecording")
+        elif dns_status in ("nxdomain", "ssrf_blocked", "malformed"):
+            f25_dns = -1
+        else:
+            f25_dns = 1
+            safe_flags.append("Verified established domain reputation")
+    elif dns_uncertain:
+        unavailable_binary_features.update({"DomainRegLen", "AgeofDomain", "DNSRecording"})
+        if has_structural_anomaly:
+            f9_reglen, f24_age, f25_dns = -1, -1, -1
+        else:
+            f9_reglen = BINARY_FEATURE_TRAINING_MODES["DomainRegLen"]
+            f24_age = BINARY_FEATURE_TRAINING_MODES["AgeofDomain"]
+            f25_dns = BINARY_FEATURE_TRAINING_MODES["DNSRecording"]
+    elif is_ip or dns_status in ("nxdomain", "malformed", "ssrf_blocked"):
         f9_reglen, f24_age, f25_dns = -1, -1, -1
+    elif not dns_valid:
+        # Fast-check mode (perform_http_fetch=False) without live DNS probe
+        unavailable_binary_features.update({"DomainRegLen", "AgeofDomain", "DNSRecording"})
+        if has_structural_anomaly:
+            f9_reglen, f24_age, f25_dns = -1, -1, -1
+        else:
+            f9_reglen = BINARY_FEATURE_TRAINING_MODES["DomainRegLen"]
+            f24_age = BINARY_FEATURE_TRAINING_MODES["AgeofDomain"]
+            f25_dns = BINARY_FEATURE_TRAINING_MODES["DNSRecording"]
     elif has_structural_anomaly:
         f9_reglen = -1
         f24_age = -1
         f25_dns = 1
     else:
-        f9_reglen = 1 if cert_age_days >= 180 else -1
-        f24_age = 1 if cert_age_days >= 180 else -1
-        f25_dns = 1
+        if cert_age_days >= 180:
+            f9_reglen, f24_age, f25_dns = 1, 1, 1
+        else:
+            # Cert < 180d on a clean site cannot prove WHOIS registration age alone -> mark uncertain
+            unavailable_binary_features.update({"DomainRegLen", "AgeofDomain"})
+            f9_reglen = BINARY_FEATURE_TRAINING_MODES["DomainRegLen"]
+            f24_age = BINARY_FEATURE_TRAINING_MODES["AgeofDomain"]
+            f25_dns = 1
 
     # ------------------------------------------------------------------
     # Feature 11: NonStdPort & Feature 12: HTTPSDomainURL
@@ -719,7 +1016,7 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     else:
         f11_port = 1
 
-    if "https" in clean_domain or "http" in clean_domain:
+    if ("https" in clean_domain or "http" in clean_domain) and not is_trusted:
         f12_https_dom = -1
         risk_flags.append("Deceptively embeds 'http' or 'https' inside the domain name text")
     else:
@@ -730,19 +1027,29 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     # ------------------------------------------------------------------
     html_content = ""
     http_status_ok = False
+    http_inconclusive = False
+    redirect_verified_safe = False
+    redirect_uncertain = False
+    suspicious_external_redirect = False
+    redirect_status = "not_redirected"
     final_redirect_domain = clean_domain
     miner = HTMLPhishingMiner(clean_domain)
 
-    if perform_http_fetch and dns_valid and not is_ip:
+    if is_maps_shortlink and (not perform_http_fetch or dns_uncertain):
+        redirect_uncertain = True
+        redirect_status = "redirect_unverified_fast_check" if not perform_http_fetch else f"redirect_unverified_{dns_status}"
+
+    if perform_http_fetch and dns_valid and not is_ip and dns_status != "ssrf_blocked":
         try:
             headers = {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36",
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             }
-            with safe_urlopen(norm_url, headers=headers, timeout=2.5, max_redirects=5) as resp:
+            req_timeout = 4.0 if is_maps_shortlink else 2.5
+            with safe_urlopen(norm_url, headers=headers, timeout=req_timeout, max_redirects=5) as resp:
                 http_status_ok = True
                 final_url = resp.geturl() or norm_url
-                final_host = (urlparse(final_url).hostname or "").lower()
+                final_host = (urlparse(final_url).hostname or "").lower().rstrip(".")
                 if final_host.startswith("www."):
                     final_host = final_host[4:]
                 final_redirect_domain = final_host
@@ -751,28 +1058,103 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
                 miner.feed(html_content)
         except SSRFBlockedError as e:
             has_structural_anomaly = True
+            redirect_status = "ssrf_blocked_redirect"
+            redirect_uncertain = False
             risk_flags.append(f"Blocked unsafe HTTP redirect or internal network target: {e}")
         except ssl.SSLError:
             ssl_invalid = True
             f8_https = -1
+            if is_maps_shortlink:
+                redirect_status = "redirect_ssl_error"
             if not any("SSL" in r for r in risk_flags):
                 risk_flags.append("Invalid, expired, or self-signed SSL certificate")
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 404, 500, 502, 503) and not is_trusted:
+            err_msg_low = str(e).lower()
+            if "infinite loop" in err_msg_low:
+                has_structural_anomaly = True
+                redirect_status = "redirect_loop"
+                risk_flags.append("Blocked infinite HTTP redirect loop during destination inspection")
+            elif is_maps_shortlink and e.code in (301, 302, 403, 404, 429):
+                http_inconclusive = True
+                redirect_uncertain = True
+                redirect_status = "redirect_unverified_http_error"
+            elif e.code in (401, 403, 404, 500, 502, 503) and not is_trusted:
+                if is_maps_shortlink:
+                    redirect_uncertain = True
+                    redirect_status = "redirect_unverified_http_error"
                 risk_flags.append(f"Server returned suspicious HTTP status ({e.code}) or blocked inspection")
         except urllib.error.URLError as e:
-            if isinstance(getattr(e, "reason", None), ssl.SSLError):
+            reason_obj = getattr(e, "reason", None)
+            if isinstance(reason_obj, ssl.SSLError):
                 ssl_invalid = True
                 f8_https = -1
+                if is_maps_shortlink:
+                    redirect_status = "redirect_ssl_error"
                 if not any("SSL" in r for r in risk_flags):
                     risk_flags.append("Invalid, expired, or self-signed SSL certificate")
+            elif isinstance(reason_obj, (TimeoutError, socket.timeout)) or "timed out" in str(e).lower():
+                http_inconclusive = True
+                if is_maps_shortlink:
+                    redirect_uncertain = True
+                    redirect_status = "redirect_unverified_timeout"
+                    risk_flags.append("Redirect destination unverified (HTTP connection timed out)")
+                elif not is_trusted:
+                    risk_flags.append("Host refused HTTP connection or timed out")
+            elif is_trusted:
+                http_inconclusive = True
+            elif is_maps_shortlink:
+                http_inconclusive = True
+                redirect_uncertain = True
+                redirect_status = "redirect_unverified_http_error"
+                risk_flags.append("Redirect destination unverified (short-link inspection inconclusive)")
+            else:
+                http_inconclusive = True
+                risk_flags.append("Host refused HTTP connection or timed out")
+        except (TimeoutError, socket.timeout):
+            http_inconclusive = True
+            if is_maps_shortlink:
+                redirect_uncertain = True
+                redirect_status = "redirect_unverified_timeout"
+                risk_flags.append("Redirect destination unverified (HTTP connection timed out)")
             elif not is_trusted:
                 risk_flags.append("Host refused HTTP connection or timed out")
         except Exception:
-            pass
+            http_inconclusive = True
+            if is_maps_shortlink:
+                redirect_uncertain = True
+                redirect_status = "redirect_unverified_http_error"
+                risk_flags.append("Redirect destination unverified (short-link inspection inconclusive)")
+
+    # Redirect destination validation (especially critical for short links like maps.app.goo.gl)
+    if final_redirect_domain and final_redirect_domain != clean_domain:
+        if is_maps_shortlink:
+            if is_official_google_maps_destination(final_redirect_domain) and not ssl_invalid:
+                redirect_verified_safe = True
+                redirect_uncertain = False
+                redirect_status = "verified_official_redirect"
+                safe_flags.append(
+                    f"Google Maps short-link resolved to verified official destination ({final_redirect_domain})"
+                )
+            else:
+                suspicious_external_redirect = True
+                has_structural_anomaly = True
+                redirect_status = "external_redirect"
+                risk_flags.append(
+                    f"Google Maps short-link redirected to unexpected external domain ({final_redirect_domain})"
+                )
+        elif not is_trusted:
+            final_host_info = analyze_hostname_structure(final_redirect_domain)
+            if final_host_info["registered_domain"] != reg_domain:
+                suspicious_external_redirect = True
+                redirect_status = "external_redirect"
+                risk_flags.append(f"URL silently redirected to a different domain ({final_redirect_domain})")
+    elif is_maps_shortlink and http_status_ok and not ssl_invalid:
+        # Response completed without leaving maps.app.goo.gl -> still not redirected to maps.google/google.com
+        redirect_uncertain = True
+        redirect_status = "redirect_unverified_no_target"
 
     # Check if page title claims a major brand while hosted on an unauthorized domain
-    if miner.title_text and not is_trusted:
+    if miner.title_text and not is_trusted and not redirect_verified_safe:
         title_spoof, title_brand = check_brand_spoofing(clean_domain, miner.title_text.lower())
         if title_spoof and not is_brand_spoof:
             is_brand_spoof = True
@@ -782,11 +1164,9 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
     if miner.has_password_field and not is_trusted and (not is_https or has_structural_anomaly):
         risk_flags.append("Webpage contains an active <input type='password'> credential harvesting field")
 
-    if final_redirect_domain and final_redirect_domain != clean_domain and not is_trusted:
-        risk_flags.append(f"URL silently redirected to a different domain ({final_redirect_domain})")
-
-    # Compute real DOM ratios if HTML was mined; otherwise apply strict zero-trust imputation
-    if is_trusted:
+    # Compute real DOM ratios if HTML was mined; strictly respect each feature's valid training set!
+    did_redirect = bool(final_redirect_domain and final_redirect_domain != clean_domain)
+    if is_trusted or redirect_verified_safe:
         f10_favicon = 1
         f13_req_url = 1
         f14_anchor = 1
@@ -794,43 +1174,42 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
         f16_sfh = 1
         f17_mailto = 1
         f18_abnormal = 1
-        f19_forwarding = 1
+        f19_forwarding = 0  # WebsiteForwarding in {0, 1}: 0 = <= 1 redirect
         f20_statusbar = 1
         f21_rightclick = 1
         f22_popup = 1
         f23_iframe = 1
     elif http_status_ok and html_content and not has_structural_anomaly:
-        # 10. Favicon
+        # 10. Favicon (binary {-1, 1})
         f10_favicon = -1 if miner.has_External_favicon else 1
 
-        # 13. RequestURL (% of external media/images: <22% -> 1, 22-61% -> 0, >61% -> -1)
+        # 13. RequestURL (binary {-1, 1} in phishing.csv)
         if miner.media_total > 0:
             req_ratio = miner.media_external / miner.media_total
-            f13_req_url = 1 if req_ratio < 0.22 else (0 if req_ratio <= 0.61 else -1)
+            f13_req_url = -1 if req_ratio > 0.61 else 1
             if f13_req_url == -1:
                 risk_flags.append(f"High percentage of external hotlinked media/assets ({int(req_ratio*100)}%)")
         else:
-            f13_req_url = 0
+            f13_req_url = 1
 
-        # 14. AnchorURL (% of external/null anchors: <31% -> 1, 31-67% -> 0, >67% -> -1)
+        # 14. AnchorURL (ternary {-1, 0, 1})
         if miner.anchors_total > 0:
             anc_ratio = miner.anchors_suspicious / miner.anchors_total
             f14_anchor = 1 if anc_ratio < 0.31 else (0 if anc_ratio <= 0.67 else -1)
             if f14_anchor == -1:
                 risk_flags.append(f"Majority of page links ({int(anc_ratio*100)}%) point to dead '#' anchors or external domains")
         else:
-            # A webpage with zero valid links is a classic single-page phishing template
             f14_anchor = -1
             risk_flags.append("Page contains no legitimate internal navigation anchors")
 
-        # 15. LinksInScriptTags (<17% -> 1, 17-81% -> 0, >81% -> -1)
+        # 15. LinksInScriptTags (ternary {-1, 0, 1})
         if miner.scripts_total > 0:
             scr_ratio = miner.scripts_external / miner.scripts_total
             f15_script_links = 1 if scr_ratio < 0.17 else (0 if scr_ratio <= 0.81 else -1)
         else:
             f15_script_links = 0
 
-        # 16. ServerFormHandler (SFH)
+        # 16. ServerFormHandler (ternary {-1, 0, 1})
         if miner.forms_suspicious:
             f16_sfh = -1
             risk_flags.append("Suspicious form handler (SFH) submits data to blank/external destination")
@@ -841,41 +1220,75 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
 
         html_low = html_content.lower()
         f17_mailto = -1 if miner.has_mailto else 1
-        f18_abnormal = -1 if final_redirect_domain != clean_domain else 1
-        f19_forwarding = -1 if final_redirect_domain != clean_domain else 1
+        f18_abnormal = -1 if did_redirect else 1
+        f19_forwarding = 1 if (suspicious_external_redirect or did_redirect) else 0
         f20_statusbar = -1 if "onmouseover" in html_low else 1
         f21_rightclick = -1 if ("event.button==2" in html_low or "oncontextmenu" in html_low) else 1
         f22_popup = -1 if ("prompt(" in html_low or "window.open(" in html_low) else 1
         f23_iframe = -1 if miner.has_iframe else 1
-    else:
-        # Strict Zero-Trust Imputation when site is unreachable, fake, or has structural red flags
+    elif has_structural_anomaly:
+        # Strict Zero-Trust Imputation only when structural/security anomalies are present
+        unavailable_binary_features.update({"Favicon", "RequestURL", "AbnormalURL"})
+        unavailable_ternary_features.update({"AnchorURL", "LinksInScriptTags", "ServerFormHandler"})
         f10_favicon = -1
         f13_req_url = -1
         f14_anchor = -1
         f15_script_links = -1
         f16_sfh = -1
-        f17_mailto = -1 if has_structural_anomaly else 1
+        f17_mailto = -1
         f18_abnormal = -1
-        f19_forwarding = 0
-        f20_statusbar = -1 if has_structural_anomaly else 1
-        f21_rightclick = -1 if has_structural_anomaly else 1
+        f19_forwarding = 1 if (suspicious_external_redirect or redirect_status in ("ssrf_blocked_redirect", "redirect_loop")) else 0
+        f20_statusbar = -1
+        f21_rightclick = -1
         f22_popup = 1
-        f23_iframe = -1 if has_structural_anomaly else 1
+        f23_iframe = -1
+    else:
+        # HTTP skipped/inconclusive with zero structural red flags:
+        # Ternary DOM features -> genuine 0 middle state; Binary DOM features -> training modes!
+        unavailable_ternary_features.update({"AnchorURL", "LinksInScriptTags", "ServerFormHandler"})
+        unavailable_binary_features.update({
+            "Favicon", "RequestURL", "InfoEmail", "AbnormalURL",
+            "StatusBarCust", "DisableRightClick", "UsingPopupWindow", "IframeRedirection",
+        })
+        f10_favicon = BINARY_FEATURE_TRAINING_MODES["Favicon"]
+        f13_req_url = BINARY_FEATURE_TRAINING_MODES["RequestURL"]
+        f14_anchor = 0
+        f15_script_links = 0
+        f16_sfh = 0
+        f17_mailto = BINARY_FEATURE_TRAINING_MODES["InfoEmail"]
+        f18_abnormal = BINARY_FEATURE_TRAINING_MODES["AbnormalURL"]
+        f19_forwarding = 0
+        f20_statusbar = BINARY_FEATURE_TRAINING_MODES["StatusBarCust"]
+        f21_rightclick = BINARY_FEATURE_TRAINING_MODES["DisableRightClick"]
+        f22_popup = BINARY_FEATURE_TRAINING_MODES["UsingPopupWindow"]
+        f23_iframe = BINARY_FEATURE_TRAINING_MODES["IframeRedirection"]
 
     # ------------------------------------------------------------------
-    # Features 26–30: WebsiteTraffic, PageRank, GoogleIndex, LinksPointingToPage, StatsReport
+    # Features 26–30:
+    #   WebsiteTraffic (ternary {-1, 0, 1}), PageRank (binary {-1, 1}),
+    #   GoogleIndex (binary {-1, 1}), LinksPointingToPage (ternary {-1, 0, 1}),
+    #   StatsReport (binary {-1, 1})
     # ------------------------------------------------------------------
-    if is_trusted:
+    if is_trusted or redirect_verified_safe:
         f26_traffic, f27_pagerank, f28_index, f29_links, f30_stats = 1, 1, 1, 1, 1
-    elif not dns_valid or is_ip or has_structural_anomaly or not http_status_ok:
+    elif dns_status in ("nxdomain", "ssrf_blocked", "malformed") or is_ip or has_structural_anomaly:
         f26_traffic, f27_pagerank, f28_index, f29_links, f30_stats = -1, -1, -1, -1, -1
-    else:
-        # Unverified live domains get neutral/cautious reputation scores (never blind '1's)
+    elif dns_uncertain or not perform_http_fetch or not http_status_ok:
+        unavailable_ternary_features.update({"WebsiteTraffic", "LinksPointingToPage"})
+        unavailable_binary_features.update({"PageRank", "GoogleIndex", "StatsReport"})
         f26_traffic = 0
-        f27_pagerank = 0
-        f28_index = 1 if cert_age_days >= 180 else 0
+        f27_pagerank = BINARY_FEATURE_TRAINING_MODES["PageRank"]
+        f28_index = BINARY_FEATURE_TRAINING_MODES["GoogleIndex"]
         f29_links = 0
-        f30_stats = 1 if cert_age_days >= 180 else -1
+        f30_stats = BINARY_FEATURE_TRAINING_MODES["StatsReport"]
+    else:
+        unavailable_ternary_features.update({"WebsiteTraffic", "LinksPointingToPage"})
+        unavailable_binary_features.add("PageRank")
+        f26_traffic = 0
+        f27_pagerank = BINARY_FEATURE_TRAINING_MODES["PageRank"]
+        f28_index = 1 if cert_age_days >= 180 else BINARY_FEATURE_TRAINING_MODES["GoogleIndex"]
+        f29_links = 0
+        f30_stats = 1 if cert_age_days >= 180 else BINARY_FEATURE_TRAINING_MODES["StatsReport"]
 
     features = [
         f1_ip, f2_long, f3_short, f4_at, f5_redirect,
@@ -886,15 +1299,333 @@ def extract_url_features(url: str, perform_http_fetch: bool = True):
         f26_traffic, f27_pagerank, f28_index, f29_links, f30_stats
     ]
 
-    if not risk_flags:
+    if not risk_flags and not dns_uncertain and not redirect_uncertain:
         safe_flags.append("Clean URL structure with no deceptive tokens or obfuscation")
 
+    scan_meta = {
+        "clean_domain": clean_domain,
+        "registrable_domain": reg_domain,
+        "subdomain_labels": eff_sub_labels,
+        "trusted_reputation": is_trusted,
+        "is_maps_shortlink": is_maps_shortlink,
+        "redirect_verified_safe": redirect_verified_safe,
+        "redirect_uncertain": redirect_uncertain,
+        "redirect_status": redirect_status,
+        "suspicious_external_redirect": suspicious_external_redirect,
+        "final_redirect_domain": final_redirect_domain,
+        "dns_status": dns_status,
+        "dns_uncertain": dns_uncertain,
+        "dns_note": dns_note,
+        "http_status_ok": http_status_ok,
+        "http_inconclusive": http_inconclusive,
+        "ssl_invalid": ssl_invalid,
+        "is_https": is_https,
+        "unavailable_binary_features": sorted(unavailable_binary_features),
+        "unavailable_ternary_features": sorted(unavailable_ternary_features),
+        "unavailable_features": sorted(unavailable_binary_features | unavailable_ternary_features),
+    }
+    return features, risk_flags, safe_flags, scan_meta
+    return features, risk_flags, safe_flags, scan_meta
+
+
+def extract_url_features(url: str, perform_http_fetch: bool = True):
+    """Backward-compatible 3-tuple extractor returning (features, risk_flags, safe_flags)."""
+    features, risk_flags, safe_flags, _ = extract_url_features_detailed(
+        url, perform_http_fetch=perform_http_fetch
+    )
     return features, risk_flags, safe_flags
 
 
 # ==============================================================================
 # 5. HYBRID ML + HEURISTIC URL SCANNER ENDPOINT
 # ==============================================================================
+
+_STRONG_FLAG_RULES = (
+    ("ssrf_or_redirect", 64.0, (
+        "blocked unsafe http redirect", "ssrf blocked",
+        "blocked infinite http redirect loop",
+        "redirected to unexpected external domain",
+        "silently redirected to a different domain",
+        "contains '@' symbol",
+    )),
+    ("brand_impersonation", 58.0, ("impersonation", "typosquatting")),
+    ("credential_harvesting", 56.0, ("credential harvesting", "suspicious form handler")),
+    ("homograph_or_raw_ip", 54.0, ("punycode", "raw ip", "embeds 'http")),
+    ("ssl_invalid", 52.0, (
+        "invalid or untrusted ssl", "ssl certificate verification failed",
+        "ssl/tls handshake failed", "invalid, expired, or self-signed ssl",
+        "empty ssl certificate",
+    )),
+)
+
+_MODERATE_FLAG_RULES = (
+    ("dns_nxdomain", 28.0, ("confirmed nonexistent domain",)),
+    ("domain_structure", 24.0, (
+        "high-risk top-level", "free cloud/tunneling", "shortening service",
+        "deceptive multi-level subdomain", "excessive subdomain depth",
+        "suspicious deceptive subdomain",
+    )),
+    ("deceptive_tokens", 22.0, ("phishing keywords inside domain", "sensitive credential/action keywords")),
+    ("transport_http", 22.0, ("insecure http protocol",)),
+    ("evasion_syntax", 20.0, (
+        "open-redirect pattern", "abnormally long url",
+        "non-standard network port", "malformed domain",
+    )),
+    ("dom_or_http_anomaly", 18.0, (
+        "returned suspicious http", "deceptive https", "hotlinked",
+        "dead '#' anchors", "no legitimate internal", "refused http",
+    )),
+)
+
+_WEAK_FLAG_RULES = (
+    ("moderately_long", 6.0, ("moderately long url",)),
+    ("hyphen", 7.0, ("hyphenated domain",)),
+    ("anomalous_digits_entropy", 9.0, ("abnormal numeric sequence", "randomness/entropy")),
+    ("new_cert", 8.0, ("newly issued ssl",)),
+)
+
+
+def _compute_ml_sensitivity(
+    model,
+    feature_names: list,
+    features: list,
+    scan_meta: dict,
+    phish_idx: int,
+    base_prob: float,
+) -> dict:
+    """
+    Evaluate counterfactual RF sensitivity across unavailable binary & ternary features
+    strictly within each feature's valid phishing.csv domain (no OOD values).
+    """
+    unavail_bin = set(scan_meta.get("unavailable_binary_features") or [])
+    unavail_tern = set(scan_meta.get("unavailable_ternary_features") or [])
+    all_unavail = unavail_bin | unavail_tern
+
+    if not all_unavail:
+        return {
+            "ml_probability_range": [base_prob, base_prob],
+            "ml_uncertainty_spread": 0.0,
+            "ml_reliable": True,
+        }
+
+    low_vec = list(features)
+    high_vec = list(features)
+    for idx, fname in enumerate(feature_names):
+        if fname in unavail_bin or fname in unavail_tern:
+            valid = FEATURE_VALID_VALUES.get(fname, (-1, 1))
+            low_vec[idx] = min(valid)
+            high_vec[idx] = max(valid)
+
+    # Batch both counterfactual vectors in a single Random Forest call
+    batch_df = pd.DataFrame([low_vec, high_vec], columns=feature_names)
+    probs = model.predict_proba(batch_df)
+    p_low_vec = round(float(probs[0][phish_idx]) * 100, 1)
+    p_high_vec = round(float(probs[1][phish_idx]) * 100, 1)
+
+    prob_min = round(min(base_prob, p_low_vec, p_high_vec), 1)
+    prob_max = round(max(base_prob, p_low_vec, p_high_vec), 1)
+    spread = round(prob_max - prob_min, 1)
+
+    return {
+        "ml_probability_range": [prob_min, prob_max],
+        "ml_uncertainty_spread": spread,
+        "ml_reliable": spread < 20.0 and len(unavail_bin) <= 4,
+    }
+
+
+def _calculate_calibrated_risk(
+    ml_phish_risk: float,
+    ml_prediction: int,
+    risk_flags: list,
+    scan_meta: dict,
+    ml_sensitivity: dict = None,
+) -> tuple:
+    """
+    Aggregate ML probability (weighted by ML certainty) and non-overlapping tiered
+    heuristic evidence (weak / moderate / strong) into a calibrated risk score + diagnostics.
+    """
+    ml_sensitivity = ml_sensitivity or {
+        "ml_probability_range": [ml_phish_risk, ml_phish_risk],
+        "ml_uncertainty_spread": 0.0,
+        "ml_reliable": True,
+    }
+
+    strong_buckets = {}
+    moderate_buckets = {}
+    moderate_hit_counts = {}
+    weak_buckets = {}
+
+    for flag in risk_flags:
+        fl = flag.lower()
+        matched_strong = False
+        for cat, weight, terms in _STRONG_FLAG_RULES:
+            if any(t in fl for t in terms):
+                strong_buckets[cat] = max(strong_buckets.get(cat, 0.0), weight)
+                matched_strong = True
+                break
+        if matched_strong:
+            continue
+
+        matched_mod = False
+        for cat, weight, terms in _MODERATE_FLAG_RULES:
+            if any(t in fl for t in terms):
+                moderate_hit_counts[cat] = moderate_hit_counts.get(cat, 0) + 1
+                bonus = min(6.0, 5.0 * (moderate_hit_counts[cat] - 1))
+                moderate_buckets[cat] = max(moderate_buckets.get(cat, 0.0), weight) + bonus
+                matched_mod = True
+                break
+        if matched_mod:
+            continue
+
+        for cat, weight, terms in _WEAK_FLAG_RULES:
+            if any(t in fl for t in terms):
+                weak_buckets[cat] = max(weak_buckets.get(cat, 0.0), weight)
+                break
+
+    strong_contrib = 0.0
+    if strong_buckets:
+        strong_vals = sorted(strong_buckets.values(), reverse=True)
+        strong_contrib = strong_vals[0] + min(20.0, 10.0 * (len(strong_vals) - 1))
+
+    moderate_contrib = 0.0
+    if moderate_buckets:
+        mod_vals = sorted(moderate_buckets.values(), reverse=True)
+        moderate_contrib = mod_vals[0] + sum(v * 0.55 for v in mod_vals[1:4])
+        moderate_contrib = min(56.0, moderate_contrib)
+
+    weak_contrib = min(24.0, sum(weak_buckets.values()))
+
+    if strong_buckets:
+        heuristic_score = min(
+            95.0,
+            round(strong_contrib + min(24.0, 0.42 * moderate_contrib) + min(7.0, 0.35 * weak_contrib), 1),
+        )
+    else:
+        heuristic_score = min(84.0, round(moderate_contrib + min(12.0, weak_contrib), 1))
+
+    # Down-weight ML probability automatically when unavailable features widen ML sensitivity spread
+    spread = float(ml_sensitivity.get("ml_uncertainty_spread", 0.0))
+    ml_weight = max(0.18, round(0.42 * (1.0 - min(0.55, spread / 120.0)), 3))
+    heur_weight = round(1.0 - ml_weight, 3)
+    blended_risk = round(ml_weight * ml_phish_risk + heur_weight * heuristic_score, 1)
+
+    trusted_host = bool(scan_meta.get("trusted_reputation"))
+    is_maps_shortlink = bool(scan_meta.get("is_maps_shortlink"))
+    redirect_verified_safe = bool(scan_meta.get("redirect_verified_safe"))
+    redirect_uncertain = bool(scan_meta.get("redirect_uncertain"))
+    maps_verified = is_maps_shortlink and redirect_verified_safe and not bool(
+        scan_meta.get("suspicious_external_redirect")
+    )
+
+    critical_flag_terms = (
+        "impersonation", "typosquatting", "raw ip", "punycode",
+        "invalid or untrusted ssl", "ssl certificate verification failed",
+        "ssl/tls handshake failed", "insecure http protocol",
+        "credential harvesting", "suspicious form handler",
+        "silently redirected", "blocked unsafe http redirect",
+        "blocked infinite http redirect loop",
+        "unexpected external domain", "contains '@' symbol",
+        "open-redirect pattern",
+    )
+    matched_critical = [
+        term for term in critical_flag_terms
+        if any(term in flag.lower() for flag in risk_flags)
+    ]
+    has_critical_indicator = bool(matched_critical)
+
+    final_prediction = ml_prediction
+    dns_status = scan_meta.get("dns_status", "skipped")
+    redirect_status = scan_meta.get("redirect_status", "not_redirected")
+
+    if (trusted_host or maps_verified) and not has_critical_indicator and dns_status not in ("nxdomain", "ssrf_blocked"):
+        # Only truly verified first-party hosts or actually verified Google Maps redirects get low risk
+        reputation_cap = 10.0 if trusted_host else 15.0
+        final_risk = min(blended_risk if risk_flags else min(ml_phish_risk, reputation_cap), reputation_cap)
+        final_prediction = 1
+        is_safe = True
+        verdict = "Legitimate Website (Safe)"
+    elif strong_buckets:
+        floor = 72.0 if len(strong_buckets) >= 2 else 62.0
+        final_risk = min(99.6, round(max(blended_risk, heuristic_score, floor), 1))
+        final_prediction = -1
+        is_safe = False
+        verdict = "Phishing Website Detected!"
+    elif has_critical_indicator:
+        final_risk = min(99.6, round(max(blended_risk, heuristic_score, 55.0), 1))
+        final_prediction = -1
+        is_safe = False
+        verdict = "Phishing Website Detected!"
+    elif is_maps_shortlink and redirect_uncertain and not moderate_buckets:
+        # Unverified Google Maps redirect (timeout / fast-check / HTTP error): explicit caution state,
+        # NEVER marked "Legitimate Website (Safe)" and NEVER auto-phishing without malicious evidence.
+        final_risk = round(min(44.0, max(35.0, 32.0 + 0.12 * ml_phish_risk + 0.4 * weak_contrib)), 1)
+        final_prediction = 1
+        is_safe = False
+        verdict = "Uncertain — Unverified Short-Link Destination"
+    elif not moderate_buckets:
+        # Weak indicators alone (or uncertain DNS alone) must NEVER force a phishing verdict
+        final_risk = min(round(max(weak_contrib, 0.25 * ml_phish_risk + 0.75 * weak_contrib), 1), 42.0)
+        final_prediction = 1
+        is_safe = final_risk < 50.0
+        verdict = "Legitimate Website (Safe)" if is_safe else "Phishing Website Detected!"
+    elif list(moderate_buckets.keys()) == ["dns_nxdomain"] and not strong_buckets and weak_contrib == 0.0:
+        # Confirmed NXDOMAIN alone is suspicious evidence, not automatically a confirmed phishing attack
+        final_risk = min(max(round(moderate_buckets["dns_nxdomain"] + 10.0, 1), 35.0), 46.0)
+        final_prediction = 1
+        is_safe = True
+        verdict = "Legitimate Website (Safe)"
+    else:
+        final_risk = min(99.6, round(max(blended_risk, heuristic_score * 0.9), 1))
+        if final_risk >= 50.0:
+            final_prediction = -1
+        is_safe = (final_prediction == 1) and (final_risk < 50.0)
+        verdict = "Legitimate Website (Safe)" if is_safe else "Phishing Website Detected!"
+
+    # Attribution breakdown for diagnostics
+    dns_contrib = round(moderate_buckets.get("dns_nxdomain", 0.0), 1)
+    ssl_contrib = round(
+        strong_buckets.get("ssl_invalid", 0.0)
+        + moderate_buckets.get("transport_http", 0.0)
+        + weak_buckets.get("new_cert", 0.0),
+        1,
+    )
+    rep_contrib = (
+        -25.0 if (trusted_host and not has_critical_indicator)
+        else (-15.0 if (maps_verified and not has_critical_indicator)
+        else round(
+            strong_buckets.get("brand_impersonation", 0.0) + moderate_buckets.get("domain_structure", 0.0),
+            1,
+        ))
+    )
+
+    diagnostics = {
+        "ml_probability": ml_phish_risk,
+        "ml_probability_range": ml_sensitivity["ml_probability_range"],
+        "ml_uncertainty_spread": spread,
+        "ml_reliable": ml_sensitivity["ml_reliable"],
+        "ml_weight_used": ml_weight,
+        "unavailable_features": scan_meta.get("unavailable_features", []),
+        "heuristic_contribution": heuristic_score,
+        "dns_status": dns_status,
+        "dns_uncertain": bool(scan_meta.get("dns_uncertain")),
+        "redirect_status": redirect_status,
+        "redirect_uncertain": redirect_uncertain,
+        "redirect_verified_safe": redirect_verified_safe,
+        "dns_contribution": dns_contrib,
+        "ssl_contribution": ssl_contrib,
+        "reputation_contribution": rep_contrib,
+        "weak_signals": len(weak_buckets),
+        "moderate_signals": len(moderate_buckets),
+        "strong_signals": len(strong_buckets),
+        "critical_indicators": matched_critical,
+        "registrable_domain": scan_meta.get("registrable_domain", ""),
+        "subdomain_labels": scan_meta.get("subdomain_labels", []),
+        "trusted_reputation": trusted_host,
+        "final_risk_score": round(final_risk, 1),
+        "final_classification": verdict,
+    }
+    return round(final_risk, 1), final_prediction, is_safe, verdict, diagnostics
+
 
 def scan_url(url: str, model, feature_names: list, perform_http_fetch: bool = True) -> dict:
     clean_target = url.strip()
@@ -913,7 +1644,9 @@ def scan_url(url: str, model, feature_names: list, perform_http_fetch: bool = Tr
         res["target"] = clean_target
         return res
 
-    features, risk_flags, safe_flags = extract_url_features(url, perform_http_fetch=perform_http_fetch)
+    features, risk_flags, safe_flags, scan_meta = extract_url_features_detailed(
+        url, perform_http_fetch=perform_http_fetch
+    )
     input_df = pd.DataFrame([features], columns=feature_names)
 
     prediction = int(model.predict(input_df)[0])
@@ -923,31 +1656,23 @@ def scan_url(url: str, model, feature_names: list, perform_http_fetch: bool = Tr
     phish_idx = classes.index(-1) if -1 in classes else 0
     ml_phish_risk = round(float(probs[phish_idx]) * 100, 1)
 
-    # Heuristic risk floor guarantees that dead domains, brand spoofs, raw IPs,
-    # or multi-flag phishing URLs can NEVER be misclassified as Safe.
-    heuristic_floor = 0.0
-    for flag in risk_flags:
-        fl = flag.lower()
-        if any(k in fl for k in [
-            "impersonation", "typosquatting", "raw ip", "failed dns",
-            "punycode", "invalid", "verification failed", "shortening",
-            "'@'", "embeds 'http", "password", "form handler"
-        ]):
-            heuristic_floor += 55.0
-        elif any(k in fl for k in [
-            "high-risk top-level", "free cloud/tunneling", "phishing keywords",
-            "sensitive credential", "hyphenated", "excessive subdomain",
-            "deceptive https", "randomness/entropy", "numeric sequence",
-            "no legitimate internal", "refused http", "returned suspicious http"
-        ]):
-            heuristic_floor += 35.0
-        else:
-            heuristic_floor += 20.0
+    ml_sensitivity = _compute_ml_sensitivity(
+        model=model,
+        feature_names=feature_names,
+        features=features,
+        scan_meta=scan_meta,
+        phish_idx=phish_idx,
+        base_prob=ml_phish_risk,
+    )
 
-    phish_risk = min(99.6, round(max(ml_phish_risk, heuristic_floor), 1))
-    is_safe = (prediction == 1) and (phish_risk < 50.0)
+    phish_risk, prediction, is_safe, verdict, diagnostics = _calculate_calibrated_risk(
+        ml_phish_risk=ml_phish_risk,
+        ml_prediction=prediction,
+        risk_flags=risk_flags,
+        scan_meta=scan_meta,
+        ml_sensitivity=ml_sensitivity,
+    )
     confidence = round(phish_risk if not is_safe else (100.0 - phish_risk), 1)
-    verdict = "Legitimate Website (Safe)" if is_safe else "Phishing Website Detected!"
 
     return {
         "mode": "url",
@@ -956,9 +1681,12 @@ def scan_url(url: str, model, feature_names: list, perform_http_fetch: bool = Tr
         "verdict": verdict,
         "confidence": max(55.0, confidence),
         "risk_score": phish_risk,
+        "dns_status": scan_meta.get("dns_status", "skipped"),
+        "redirect_status": scan_meta.get("redirect_status", "not_redirected"),
         "risk_flags": risk_flags,
         "safe_flags": safe_flags,
-        "extracted_features": dict(zip(feature_names, features))
+        "diagnostics": diagnostics,
+        "extracted_features": dict(zip(feature_names, features)),
     }
 
 
