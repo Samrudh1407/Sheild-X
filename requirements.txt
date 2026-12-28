@@ -5,10 +5,11 @@
 # ==============================================================================
 
 # ── Core Machine Learning & Data Processing ──
-scikit-learn>=1.3.0
+scikit-learn==1.9.1
 pandas>=2.0.0
-numpy>=1.24.0
-joblib>=1.3.0
+numpy==2.5.4
+scipy==1.18.1
+joblib==1.6.0
 shap>=0.44.0
 
 # ── Web Framework, Production WSGI & Networking ──
