@@ -173,6 +173,11 @@ class TestProductionHealthAndOptionalAI(unittest.TestCase):
         self.assertIn("http://127.0.0.1:5000/*", perms)
         self.assertIn("https://*.onrender.com/*", perms)
         self.assertTrue(os.path.exists(os.path.join(ext_dir, "config.js")))
+        with open(os.path.join(ext_dir, "config.js"), "r", encoding="utf-8") as f:
+            config_js = f.read()
+        self.assertIn("const DEFAULT_ENVIRONMENT = 'production';", config_js)
+        self.assertIn("https://sheild-x.onrender.com", config_js)
+        self.assertIn("cloud-based Gemini AI", manifest["description"])
 
 
 class TestHostedGeminiAndPrivacyGuard(unittest.TestCase):

@@ -12,8 +12,8 @@
 'use strict';
 
 const SCAN_TIMEOUT_MS = 120000; // 120s — handles Render cold start or local Ollama on CPU
-let _activeBackendUrl = 'http://127.0.0.1:5000';
-let _activeEnv = 'development';
+let _activeBackendUrl = 'https://sheild-x.onrender.com';
+let _activeEnv = 'production';
 
 async function resolveBackendConfig() {
   if (window.SHEILDX_CONFIG && typeof window.SHEILDX_CONFIG.getBackendSettings === 'function') {
@@ -23,10 +23,10 @@ async function resolveBackendConfig() {
     return cfg;
   }
   return {
-    environment: 'development',
-    backendUrl: 'http://127.0.0.1:5000',
-    browserCheckTimeoutMs: 1200,
-    statusTimeoutMs: 3000,
+    environment: 'production',
+    backendUrl: 'https://sheild-x.onrender.com',
+    browserCheckTimeoutMs: 3500,
+    statusTimeoutMs: 8000,
   };
 }
 
@@ -146,6 +146,8 @@ async function checkBackendStatus() {
 
   const cfg = await resolveBackendConfig();
   const backendBase = cfg.backendUrl;
+  _activeBackendUrl = backendBase;
+  _activeEnv = cfg.environment;
 
   try {
     const res = await fetchWithTimeout(
@@ -217,7 +219,7 @@ function initEnvironmentSwitcher() {
 
   chrome.storage.local.get(
     {
-      apiEnvironment: window.SHEILDX_CONFIG?.DEFAULT_ENVIRONMENT || 'development',
+      apiEnvironment: window.SHEILDX_CONFIG?.DEFAULT_ENVIRONMENT || 'production',
       prodBackendUrl: window.SHEILDX_CONFIG?.ENVIRONMENTS?.production?.baseUrl || 'https://sheild-x.onrender.com',
     },
     (stored) => {
@@ -329,10 +331,12 @@ async function scanUrl(url) {
   if (validErr) { showError(errEl, validErr); return; }
 
   showLoading('Scanning URL…');
+  let activeBackend = _activeBackendUrl;
   try {
     const cfg = await resolveBackendConfig();
+    activeBackend = cfg.backendUrl;
     const res = await fetchWithTimeout(
-      `${cfg.backendUrl}/scan-url`,
+      `${activeBackend}/scan-url`,
       {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -353,7 +357,7 @@ async function scanUrl(url) {
     hideLoading();
     showError(errEl, err.name === 'AbortError'
       ? 'Scan timed out. The backend may be waking up or offline.'
-      : `Cannot reach backend (${_activeBackendUrl}).`);
+      : `Cannot reach backend (${activeBackend}).`);
   }
 }
 
@@ -372,10 +376,12 @@ async function scanEmail(sender, subject, body) {
   }
 
   showLoading('Analyzing email…');
+  let activeBackend = _activeBackendUrl;
   try {
     const cfg = await resolveBackendConfig();
+    activeBackend = cfg.backendUrl;
     const res = await fetchWithTimeout(
-      `${cfg.backendUrl}/scan-email`,
+      `${activeBackend}/scan-email`,
       {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -396,7 +402,7 @@ async function scanEmail(sender, subject, body) {
     hideLoading();
     showError(errEl, err.name === 'AbortError'
       ? 'Analysis timed out.'
-      : `Cannot reach backend (${_activeBackendUrl}).`);
+      : `Cannot reach backend (${activeBackend}).`);
   }
 }
 
@@ -566,7 +572,16 @@ function renderResult(container, data) {
     setText(titleEl, '🤖 AI Explanation');
     const srcBadge = document.createElement('span');
     srcBadge.className = aiAvail ? 'ai-source-badge ollama' : 'ai-source-badge fallback';
-    setText(srcBadge, aiAvail ? 'Ollama' : 'Rule-based');
+    const providerMap = {
+      gemini: 'Gemini AI',
+      groq: 'Groq AI',
+      ollama: 'Ollama',
+    };
+    const providerKey = String(data.ai_provider || '').toLowerCase();
+    const providerLabel = aiAvail
+      ? (providerMap[providerKey] || (aiSrc === 'gemini_api' ? 'Gemini AI' : 'AI Active'))
+      : 'Rule-based';
+    setText(srcBadge, providerLabel);
     titleWrap.appendChild(titleEl);
     titleWrap.appendChild(srcBadge);
 

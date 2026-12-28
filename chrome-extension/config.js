@@ -12,7 +12,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_ENVIRONMENT = 'development';
+  const DEFAULT_ENVIRONMENT = 'production';
 
   const ENVIRONMENTS = {
     development: {

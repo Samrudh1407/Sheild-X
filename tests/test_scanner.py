@@ -230,6 +230,25 @@ class TestModelIntegration(unittest.TestCase):
             # These are in TRUSTED_DOMAINS — should always be safe
             self.assertTrue(result['is_safe'], f"False positive on {url}")
 
+    def test_chatgpt_and_openai_not_false_positive(self):
+        """Official OpenAI properties should not be flagged by generic ML features."""
+        if not MODEL_OK:
+            self.skipTest("Model not loaded")
+        from scanner_engine import scan_url
+        for url in ["https://chatgpt.com/", "https://openai.com/"]:
+            result = scan_url(url, MODEL, FEATURE_NAMES, perform_http_fetch=False)
+            self.assertTrue(result["is_safe"], f"False positive on {url}: {result}")
+
+    def test_trusted_domain_does_not_whitelist_http_or_typosquatting(self):
+        """Trusted-domain reputation must not override unsafe transport or lookalikes."""
+        if not MODEL_OK:
+            self.skipTest("Model not loaded")
+        from scanner_engine import scan_url
+        http_result = scan_url("http://chatgpt.com/", MODEL, FEATURE_NAMES, perform_http_fetch=False)
+        self.assertFalse(http_result["is_safe"])
+        spoof_result = scan_url("https://chatgpt-login.example.xyz/", MODEL, FEATURE_NAMES, perform_http_fetch=False)
+        self.assertFalse(spoof_result["is_safe"])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -60,14 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Button: Investigate in Sheild-X Command Center
   document.getElementById('btn-investigate').addEventListener('click', async () => {
-    let dashUrl = 'http://127.0.0.1:5000/';
+    let dashUrl = 'https://sheild-x.onrender.com/';
     try {
       if (window.SHEILDX_CONFIG) {
         const cfg = await window.SHEILDX_CONFIG.getBackendSettings();
         dashUrl = `${cfg.backendUrl}/`;
       }
     } catch {
-      dashUrl = 'http://127.0.0.1:5000/';
+      dashUrl = 'https://sheild-x.onrender.com/';
     }
     if (chrome && chrome.tabs && chrome.tabs.create) {
       chrome.tabs.create({ url: dashUrl });
